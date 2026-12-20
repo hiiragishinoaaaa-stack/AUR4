@@ -1405,6 +1405,22 @@ function selfPost(it,t,ex){const r=[],l=t-it.start;if(it.type==="text")return r;
  if(it.fxs)for(const f of it.fxs){const ty=EFX[f.type];if(!ty||l<f.st||l>f.st+f.dur)continue;const a=(f.amt??ty.a)*envOf2(f.env,clamp((l-f.st)/Math.max(.01,f.dur)));if(Math.abs(a)>.003)r.push({m:ty.m,a,rad:f.rad||0,dir:f.dir||0})}
  for(const f of P.fx)if(f.type==="dent"&&f.tg&&t>=f.start&&t<f.start+f.dur&&tgHit(f,it)){const k=dentK(f,t)*(f.ddir==="out"?-1:1);if(Math.abs(k)>.003)r.push({sh:"dent",a:k,w:[f.rad||0,f.shp==="circle"?2:4,0,0]})}
  if(it.sharp>0)r.push({m:10,a:it.sharp});return r}
+/* ===== 点滅：文字や素材を高速でチカチカさせる（速さ・消え方・ブレ・ぼかし） ===== */
+const BLINK_M=[["hard","パキッと点滅"],["soft","なめらかに明滅"],["rand","ランダムにチカチカ"],["strobe","2回ずつパパッ"],["ghost","うっすら残る"]];
+const BLINK_PRE=[["高速チカチカ",{mode:"hard",hz:16,duty:.5,minA:0,jit:0,blr:0}],["ブレながら点滅",{mode:"hard",hz:12,duty:.55,minA:0,jit:.6,blr:.25}],["ランダム",{mode:"rand",hz:18,duty:.6,minA:0,jit:.3,blr:0}],["パパッ",{mode:"strobe",hz:3,duty:.5,minA:0,jit:.2,blr:0}],["ゆっくり明滅",{mode:"soft",hz:2,duty:.5,minA:.15,jit:0,blr:0}],["うっすら残像",{mode:"ghost",hz:10,duty:.5,minA:.3,jit:.4,blr:.4}]];
+function bHash(n){const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v)}
+function blinkApply(it,lt,st,W,H){const b=it.blink;if(b.len>0&&lt>b.len)return;const hz=b.hz||12,ph=Math.max(0,lt)*hz,i=Math.floor(ph),c=ph-i,d=b.duty??.5,mn=b.mode==="ghost"?(b.minA??.3):(b.minA||0);let on;
+ switch(b.mode){case "soft":on=.5+.5*Math.cos(Math.PI*2*ph);break;case "rand":on=bHash(i+7)<d?1:0;break;case "strobe":on=(c<.12||(c>.24&&c<.36))?1:0;break;default:on=c<d?1:0}
+ st.alpha*=mn+(1-mn)*on;const j=b.jit||0;if(j>0){const S=Math.min(W,H)*.035*j;st.dx+=(bHash(i*3.1+1)-.5)*2*S;st.dy+=(bHash(i*5.7+2)-.5)*2*S}
+ const bl=b.blr||0;if(bl>0)st.gb=Math.max(st.gb,bl*14*(.4+.6*bHash(i*2.3+5)))}
+function pBlink(pn,it){const B=it.blink||{},on=!!B.on,set=o=>{snap();it.blink={hz:12,duty:.5,minA:0,jit:0,blr:0,mode:"hard",len:0,...B,...o};changed(true);renderPanel()};
+ pn.append(sec("点滅（高速でチカチカ）"),chips([["off","なし"],...BLINK_PRE.map(([n])=>[n,n])],on?null:"off",n=>{if(n==="off")return set({on:0});set({...BLINK_PRE.find(x=>x[0]===n)[1],on:1});playRange(it.start,it.start+Math.min(it.dur,3))}));
+ if(!on)return;const S=(k,l,a,b2,st2,fmt,dd)=>slider(l,a,b2,st2,()=>it.blink[k]??dd,v=>{it.blink[k]=v},fmt);
+ pn.append(chips(BLINK_M,B.mode||"hard",v=>set({mode:v})),S("hz","速さ",.5,30,.5,v=>v+"回/秒",12),
+  B.mode==="soft"||B.mode==="strobe"?null:S("duty",B.mode==="rand"?"ついてる確率":"ついてる時間の割合",.1,.9,.01,pct,.5),
+  S("minA","消えてる時の濃さ",0,.8,.01,v=>v?pct(v):"完全に消える",0),S("jit","ブレ（位置がずれる）",0,2,.01,v=>v?"×"+v.toFixed(2):"なし",0),S("blr","ぼかし",0,1,.01,v=>v?pct(v):"なし",0),
+  S("len","点滅する長さ",0,Math.max(1,it.dur),.05,v=>v?v.toFixed(2)+"秒だけ":"最後までずっと",0),
+  h("p",{class:"note",style:"margin-top:0"},"速さを上げるとチカチカが細かくなります。ブレを足すと点くたびに位置がずれて、ぼかしは点くたびに少しにじみます。"))}
 function drawItemRaw(it,t,X,W,H,ex){
  const local=t-it.start;let sr=null;
  if(it.type==="image"||it.type==="video"){sr=srcOf(it);if(!sr)return}
@@ -1412,6 +1428,7 @@ function drawItemRaw(it,t,X,W,H,ex){
  if(ex){st.sc=ex.sc;st.dx=ex.dx;st.dy=ex.dy;st.rot=ex.rot;st.alpha*=ex.alpha;st.zb=ex.zb;st.mb=ex.mb;st.mx=ex.mx;st.my=ex.my}
  else transState(it.tin,local/Math.max(.01,it.tin.dur),true,st,W,H);
  if(!ex||!ex.isA)transState(it.tout,(it.dur-local)/Math.max(.01,it.tout.dur),false,st,W,H);
+ if(it.blink&&it.blink.on)blinkApply(it,local,st,W,H);
  let txt=null;
  if(it.type==="text"){txt=String(it.text||"");const an=it.tanim||{type:"none"};if(an.type!=="none"){const q=clamp(local/Math.max(.05,an.dur));
   if(an.type==="type")txt=txt.slice(0,Math.ceil(txt.length*q));
@@ -1756,7 +1773,7 @@ window.addEventListener("pointermove",e=>{if(!od)return;if(!od.started){if(Math.
  const created=setProp(it,patch);markFast();needDraw=true;if(created){buildTL();updKfBtn()}updMoveVals()});
 window.addEventListener("pointerup",()=>{if(!od)return;const was=od.started;od=null;ovl._k="";if(was){save();buildTL();updKfBtn();if(tool)renderPanel()}needDraw=true});
 window.addEventListener("resize",()=>{ovl._k="";needDraw=true});
-const APPV="v59";
+const APPV="v60";
 async function forceUpdate(){ovShow("最新版を読み込んでいます…");try{await saveNow()}catch(e){}try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}try{const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.update().catch(()=>{})))}catch(e){}location.replace(location.pathname+"?v="+Date.now())}
 setTimeout(()=>{try{const lv=localStorage.getItem("aura_v");if(lv!==APPV){localStorage.setItem("aura_v",APPV);if(lv)toast("AURA "+APPV+" に更新されました")}}catch(e){}},1500);
 let fastUntil=0,fastPend=false;const fastC=document.createElement("canvas"),fastX=fastC.getContext("2d");let PICK=null;document.addEventListener("pointerdown",e=>{if(!PICK)return;const r=cv.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)return;e.preventDefault();e.stopImmediatePropagation();const f=PICK;PICK=null;f(clamp((e.clientX-r.left)/r.width),clamp((e.clientY-r.top)/r.height))},true);
@@ -1905,7 +1922,7 @@ function updMoveVals(){for(const r of moveRows)r._sync()}
 function renderPanel(){if(tool!=="grp"&&grpPick){grpPick=null;document.body.classList.remove("picking")}const pn=$("#panel");if(!pn._fx){pn._fx=1;const ap=pn.append.bind(pn);pn.append=(...k)=>ap(...k.filter(x=>x!=null&&x!==false))}const top=pn.scrollTop;pn.innerHTML="";moveRows=[];if(!tool)return;
  const o=selObj();const titles={move:"移動・変形",speed:"速度（ベロシティ）",trans:"切り替え",color:"色",vol:"音量",text:"文字",fx:"エフェクトを追加",set:"調整",ratio:"画面の比率",mask:"マスク",comp:"合成・光・ブレ",style:"スタイルのコピー",beat:"ビート・マーク",bg:"背景",proj:"プロジェクト",shape:"図形",lib:"素材ライブラリ",aura:"オーラ",audio:"音を追加",afx:"音エフェクト（響き・水の中）",conf:"設定",grp:"グループ",cut:"切り抜き・背景うめ"};
  pn.append(h("div",{class:"pt"},h("b",null,tool==="shape"&&o&&o.shape==="arrow"?"矢印（色・質感・枠・速さ）":tool==="shape"&&o&&o.shape==="noise"?"ノイズ":tool==="shape"&&o&&o.shape==="gblock"?"ブロックグリッチ":titles[tool]||""),h("button",{onclick:()=>openTool(tool)},"×")));
- const f={move:pMove,speed:pSpeed,trans:pTrans,color:pColor,vol:pVol,text:pText,fx:pFxAdd,set:pSet,ratio:pRatio,mask:pMask,comp:pComp,style:pStyle,beat:pBeat,bg:pBg,proj:pProj,shape:pShape,lib:pLib,aura:pAura,audio:pAud,afx:pAfx,conf:pConf,grp:pGroup,cut:pCut}[tool];if(f)f(pn,o);pn.scrollTop=top}
+ const f={move:pMove,speed:pSpeed,trans:pTrans,color:pColor,vol:pVol,text:pText,fx:pFxAdd,set:pSet,ratio:pRatio,mask:pMask,comp:pComp,style:pStyle,beat:pBeat,bg:pBg,proj:pProj,shape:pShape,lib:pLib,aura:pAura,audio:pAud,afx:pAfx,conf:pConf,grp:pGroup,cut:pCut}[tool];if(f)f(pn,o);if((tool==="style"||tool==="shape")&&o&&o.type&&o.type!=="text"&&sel&&sel.k==="item")pBlink(pn,o);pn.scrollTop=top}
 function gotoT(t){if(playing)pause();T=clamp(t,0,duration());syncMedia();needDraw=true;setScroll();updKfBtn();buildTL();renderPanel()}
 function pMove(pn,it){if(!it)return;
  const lt=clamp(localT(it),0,it.dur),k=it.kf.length?kfAt(it,lt):null;
@@ -2297,7 +2314,7 @@ function pText(pn,it){if(!it||it.type!=="text")return;const ta=h("textarea",{cla
  const LG=it.logo&&it.logo.on;if(LG){pn.append(ta,slider("大きさ",.02,.5,.005,()=>it.size,v=>{it.size=v},pct));pLogo(pn,it)}
  pn.append(LG?sec("ふつうの文字の設定"):ta,LG?null:slider("大きさ",.02,.3,.005,()=>it.size,v=>{it.size=v},pct),h("div",{class:"btns"},colorIn("文字",it.fill,v=>it.fill=v),colorIn("縁",it.stroke,v=>it.stroke=v)),slider("縁取り",0,1,.05,()=>it.sw,v=>{it.sw=v},pct),
   sec("フォント"),chips(FONTS.map(f=>[f,f==="system"?"標準（太字）":f]),it.font,v=>{snap();it.font=v;loadFont(v);changed();renderPanel()}),
-  );if(!LG)pLogo(pn,it);pDrip(pn,it);pTfx(pn,it);pUS(pn,it);pAF(pn,it);pn.append(sec("出てくる動き"),chips(TANIM,it.tanim.type,v=>{snap();it.tanim.type=v;changed();renderPanel()}),it.tanim.type!=="none"?slider("長さ",.1,3,.05,()=>it.tanim.dur,v=>{it.tanim.dur=v},sec1):null,
+  );if(!LG)pLogo(pn,it);pBlink(pn,it);pDrip(pn,it);pTfx(pn,it);pUS(pn,it);pAF(pn,it);pn.append(sec("出てくる動き"),chips(TANIM,it.tanim.type,v=>{snap();it.tanim.type=v;changed();renderPanel()}),it.tanim.type!=="none"?slider("長さ",.1,3,.05,()=>it.tanim.dur,v=>{it.tanim.dur=v},sec1):null,
   sec("配置"),h("div",{class:"seg"},...[["left","左"],["center","中央"],["right","右"]].map(([v,l])=>h("button",{class:it.align===v?"on":"",onclick:()=>{snap();it.align=v;changed();renderPanel()}},l))),
   slider("文字の間",-.3,1.5,.01,()=>it.ls,v=>{it.ls=v},v=>v.toFixed(2)),
   sec("背景の帯"),h("div",{class:"seg"},h("button",{class:it.tbg.on?"":"on",onclick:()=>{snap();it.tbg.on=false;changed();renderPanel()}},"なし"),h("button",{class:it.tbg.on?"on":"",onclick:()=>{snap();it.tbg.on=true;changed();renderPanel()}},"あり")),
@@ -2595,14 +2612,14 @@ const AFG={};for(const k in AFG_SRC){const [w,...ps]=AFG_SRC[k].split("|");AFG[k
 /* フォント（形のプリセット） */
 const AF_HIDE=new Set(["TITAN","HEAVY ROUND","STENCIL","SCAN","CYBER","GLITCH","IMPACT","RACER"]);/* 角ばったドットっぽい形は一覧から外す（使ってる文字はそのまま描ける） */
 const AF_FONTS=[["ABYSS GOTHIC",{nib:{w:3.7,ang:-40},w:3.7}],["ABYSS HEAVY",{nib:{w:5,ang:-40},w:5}],["ABYSS LIGHT",{nib:{w:2.5,ang:-40},w:2.5}],["THORN",{nib:{w:3.7,ang:-40},w:3.7,thorn:1}],
- ["RAZOR",{nib:{w:3,ang:-35},w:3,slant:.22,wide:.85,thorn:1}],["ENGRAVED",{nib:{w:4.4,ang:-40},w:4.4,inl:.16}],["CHISEL",{nib:{w:3.6,ang:-15},w:3.6}],["SHARD",{nib:{w:3.5,ang:-62},w:3.5,slant:.12,thorn:1}],["WIDE GOTHIC",{nib:{w:4,ang:-40},w:4,wide:1.3}],
+ ["RAZOR",{nib:{w:3,ang:-35},w:3,slant:.22,wide:.85,thorn:1}],["ENGRAVED",{nib:{w:4.4,ang:-40},w:4.4,inl:.16}],["CHISEL",{nib:{w:3.6,ang:-15},w:3.6}],["SHARD",{nib:{w:3.5,ang:-62},w:3.5,slant:.12,thorn:1}],["WIDE GOTHIC",{nib:{w:4,ang:-40},w:4,wide:1.3}],["TEXTURA",{nib:{w:4.2,ang:-40},w:4.2,dia:1}],["TEXTURA NARROW",{nib:{w:3.8,ang:-42},w:3.8,dia:.9,wide:.72}],["CATHEDRAL",{nib:{w:4.6,ang:-40},w:4.6,dia:1,inl:.14,wide:1.1}],["HAIRLINE",{nib:{w:1.7,ang:-40},w:1.7,dia:1.6}],["SPIRE",{nib:{w:3.2,ang:-45},w:3.2,spk:1,wide:.78}],["BLADE",{nib:{w:3.4,ang:-30},w:3.4,spk:1.2,slant:.18}],["VENOM",{nib:{w:3.8,ang:-40},w:3.8,spk:.9,thorn:1,slant:.1}],["BROKEN",{nib:{w:4.2,ang:-40},w:4.2,brk:1}],["BROKEN THORN",{nib:{w:4,ang:-40},w:4,brk:.8,thorn:1}],["BRUSH GOTHIC",{nib:{w:5,ang:-35},w:5,tap:1}],["NOIR",{nib:{w:4.2,ang:-35},w:4.2,tap:1,slant:.24,wide:.9}],["INK",{nib:{w:4.4,ang:-40},w:4.4,tap:1,rough:.35}],["FERAL",{nib:{w:4,ang:-40},w:4,rough:.7,thorn:1}],["MONOLITH",{nib:{w:6.2,ang:-50},w:6.2,wide:1.15}],["RUNE",{nib:{w:3,ang:-62},w:3,dia:.8,spk:.8,wide:.85}],
  ["VANTA",{w:1.8,corner:"cut",cr:1,cap:"butt"}],["VANTA BOLD",{w:2.8,corner:"cut",cr:1.3,cap:"butt"}],["TITAN",{w:3.6,corner:"sharp",cap:"square",wide:1.25}],["HAIRLINE",{w:.6,corner:"sharp",cap:"butt",wide:1.1}],
  ["NEO ROUND",{w:1.8,corner:"round",cr:2.2,cap:"round"}],["BUBBLE",{w:3.6,corner:"round",cr:3,cap:"round"}],["HEAVY ROUND",{w:4.2,corner:"round",cr:2,cap:"round",wide:1.1}],["MONO",{w:1.1,corner:"round",cr:1.2,cap:"round"}],
  ["SPEED",{w:2.2,corner:"cut",cr:1,slant:.28}],["RACER",{w:2.6,corner:"sharp",slant:.38,wide:1.3,cut:"slash"}],["BLADE",{w:2.2,corner:"sharp",slant:.2,cap:"butt",wide:.9}],["TECH WIDE",{w:1.4,corner:"cut",cr:1.2,wide:1.6}],
  ["TALL",{w:1.6,corner:"cut",cr:.8,wide:.65}],["STENCIL",{w:2.6,corner:"sharp",cut:"split"}],["SCAN",{w:2.6,corner:"cut",cr:1,cut:"scan"}],["CYBER",{w:1.6,corner:"sharp",cut:"slash"}],
  ["OUTLINE",{w:2.8,corner:"cut",cr:1.2,hollow:1}],["INLINE",{w:3.2,corner:"cut",cr:1.2,inl:.3}],
  ["RETRO",{w:2.4,corner:"round",cr:2,cap:"round",slant:.15,inl:.22}],["GLITCH",{w:2.2,corner:"cut",cr:1,glitch:.6}],["FRAME",{w:.9,corner:"cut",cr:1.4,wide:1.2,hollow:0,inl:0}],["IMPACT",{w:4,corner:"sharp",cap:"square",wide:.85}]];
-const AF_SHAPE_KEYS=["w","corner","cr","cap","slant","wide","dots","pixel","cut","hollow","inl","glitch","nib","thorn"];
+const AF_SHAPE_KEYS=["w","corner","cr","cap","slant","wide","dots","pixel","cut","hollow","inl","glitch","nib","thorn","dia","brk","tap","rough","spk"];
 const AF_DEF={nib:null,thorn:0,rim:0,rimC:"#ffffff",bev:0,cm:"#8a5cff",w:1.8,corner:"cut",cr:1,cap:"butt",slant:0,wide:1,sc:0,dots:0,pixel:0,cut:"none",hollow:0,inl:0,inlC:"#000000",glitch:0,fillT:"solid",c2:"#9b3cff",ol2:0,ol2C:"#000000",glow:0,glowC:"#9b3cff",glowS:.4,ext:0,extC:"#ff3d00",extA:45,sh:0,shC:"#000000",shX:.12,shY:.12,rgb:0,shine:0};
 /* 色・重ねのプリセット（fill=文字の色、stroke/sw=縁1） */
 const AF_LOOKS=[["紫ネオン",{fill:"#ffe6ff",stroke:"#c04dff",sw:.35,af:{fillT:"solid",ol2:0,glow:1,glowC:"#a33cff",glowS:.45,ext:0,sh:0,rgb:0,inl:0,shine:0}}],
@@ -2705,9 +2722,25 @@ function nibBuild(L,a,ox,oy){const un=L.u,wd=a.wide||1,sl=a.slant||0,nw=(a.nib.w
  const sl0=sl<0?-sl*15*un:0;
  for(const q of L.gl){if(!q.g)continue;const gx=ox+nw+q.x+sl0;
   const P=([px,py])=>{const y=py*q.sc;return [gx+px*q.sc*wd*un+(-y)*sl*un,oy+(15+y)*un]};
-  for(const [pts0,wm] of q.g.s){const pts=pts0.map(P),kx=nx*wm,ky=ny*wm,sk=new Path2D();
+  let si=0;const cc=(q.ch||"?").charCodeAt(0);
+  for(const [pts0,wm] of q.g.s){si++;let pts=pts0.map(P);const kx=nx*wm,ky=ny*wm,sk=new Path2D();
+   /* ギザギザ：手で削ったみたいに点を少しずらす（毎回同じずれ方） */
+   if(a.rough){pts=pts.map(([x,y],i)=>{const h1=Math.sin(cc*12.99+si*7.31+i*3.17)*43758.5,h2=Math.sin(cc*4.13+si*9.71+i*5.53)*24634.6;return [x+(h1-Math.floor(h1)-.5)*a.rough*un*1.6,y+(h2-Math.floor(h2)-.5)*a.rough*un*1.6]})}
    pts.forEach((p,i)=>i?sk.lineTo(...p):sk.moveTo(...p));if(wm>=.9)skel.push(sk);
-   for(let i=0;i<pts.length-1;i++){const [x0,y0]=pts[i],[x1,y1]=pts[i+1],p=new Path2D();p.moveTo(x0+kx,y0+ky);p.lineTo(x1+kx,y1+ky);p.lineTo(x1-kx,y1-ky);p.lineTo(x0-kx,y0-ky);p.closePath();out.push(p)}
+   /* 筆っぽく：線の両端ほど細く、真ん中が太い */
+   const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));const tot=cum[cum.length-1]||1;
+   const wf=i=>a.tap&&wm>=.9&&tot>un*3?(.55+.45*Math.pow(Math.sin(Math.PI*clamp(cum[i]/tot,0,1)),.6)):1;
+   for(let i=0;i<pts.length-1;i++){const [x0,y0]=pts[i],[x1,y1]=pts[i+1],f0=wf(i),f1=wf(i+1),sl2=Math.hypot(x1-x0,y1-y0);
+    const quad=(ax,ay,bx,by,g0,g1)=>{const p=new Path2D();p.moveTo(ax+kx*g0,ay+ky*g0);p.lineTo(bx+kx*g1,by+ky*g1);p.lineTo(bx-kx*g1,by-ky*g1);p.lineTo(ax-kx*g0,ay-ky*g0);p.closePath();out.push(p)};
+    /* 途切れ：長い線の真ん中にすき間（ステンシル） */
+    if(a.brk&&wm>=.9&&sl2>un*6.5){const g=Math.min(.32,un*a.brk*1.8/sl2),m0=.5-g/2,m1=.5+g/2,lx=t=>x0+(x1-x0)*t,ly=t=>y0+(y1-y0)*t,fm=t=>f0+(f1-f0)*t;quad(x0,y0,lx(m0),ly(m0),f0,fm(m0));quad(lx(m1),ly(m1),x1,y1,fm(m1),f1)}
+    else quad(x0,y0,x1,y1,f0,f1)}
+   if(wm>=.9&&pts.length>1){const ends=[[pts[0],pts[1]],[pts[pts.length-1],pts[pts.length-2]]],kw=Math.hypot(kx,ky);
+    for(const [[ex,ey],[px2,py2]] of ends){
+     /* ひし形の飾り（テクストゥーラの足） */
+     if(a.dia){const hz=kw*1.05*a.dia,p=new Path2D();p.moveTo(ex,ey-hz);p.lineTo(ex+hz,ey);p.lineTo(ex,ey+hz);p.lineTo(ex-hz,ey);p.closePath();out.push(p)}
+     /* 刃の先：縦の線の端をとがらせてのばす */
+     if(a.spk){const dx=ex-px2,dy=ey-py2,l=Math.hypot(dx,dy)||1;if(Math.abs(dy)>Math.abs(dx)*1.2){const ux=dx/l,uy=dy/l,L3=kw*2.2*a.spk,p=new Path2D();p.moveTo(ex+kx*.95,ey+ky*.95);p.lineTo(ex+ux*L3+uy*kw*.25,ey+uy*L3-ux*kw*.25);p.lineTo(ex-kx*.95,ey-ky*.95);p.closePath();out.push(p)}}}}
    if(a.thorn&&/[A-Za-z]/.test(q.ch||"")){let mnx=1e9,mxx=-1e9;for(const [pp] of q.g.s)for(const [x0] of pp){mnx=Math.min(mnx,x0);mxx=Math.max(mxx,x0)}
     for(let i=0;i<pts0.length-1;i++){const [ax,ay]=pts0[i],[bx,by]=pts0[i+1];if(Math.abs(ax-bx)>=.4||Math.abs(ay-by)<6.5)continue;const L2=(a.nib.w||3)*un*.95,ym=Math.min(ay,by)+Math.abs(ay-by)*.45;
      if(Math.abs(ax-mnx)<.5){const [cx,cy]=P([ax,ym]),t=new Path2D();t.moveTo(cx-Math.abs(kx)*.6,cy-un*.9);t.lineTo(cx-Math.abs(kx)-L2,cy-un*1.6);t.lineTo(cx-Math.abs(kx)*.6,cy+un*.7);t.closePath();out.push(t)}
@@ -2784,7 +2817,10 @@ function pAF(pn,it){const a=it.af,on=isAF(it.font),cur=on?it.font.slice(3):"";
  const lw=h("div",{style:"display:flex;flex-wrap:wrap;gap:6px"});const shp={};for(const k of AF_SHAPE_KEYS)shp[k]=a[k];
  for(const [n,lk] of AF_LOOKS)lw.append(h("button",{class:"chip",style:"padding:4px 6px;background:#2a2733",onclick:()=>{snap();const {af:x2,...rest}=lk;Object.assign(it,rest);Object.assign(a,x2);changed(true);renderPanel()}},afPreview(n.length>5?"AURA":"AURA",shp,lk),h("div",{style:"font-size:10px;color:var(--dim);margin-top:2px"},n)));
  pn.append(sec("色・重ねのテンプレ（形はそのまま）"),lw,
-  sec("形の調整"),...(a.nib?[slider("ペンの太さ",1,6,.05,()=>a.nib.w,v=>{a.nib={...a.nib,w:v};a.w=v},v=>v.toFixed(2)),slider("ペンの角度（太い線と細い線の向き）",-75,0,1,()=>a.nib.ang??-40,v=>{a.nib={...a.nib,ang:v}},v=>Math.round(v)+"°"),segBool(!!a.thorn,"トゲなし","トゲあり",v=>set({thorn:v?1:0}))]:
+  sec("形の調整"),...(a.nib?[slider("ペンの太さ",1,6,.05,()=>a.nib.w,v=>{a.nib={...a.nib,w:v};a.w=v},v=>v.toFixed(2)),slider("ペンの角度（太い線と細い線の向き）",-75,0,1,()=>a.nib.ang??-40,v=>{a.nib={...a.nib,ang:v}},v=>Math.round(v)+"°"),segBool(!!a.thorn,"トゲなし","トゲあり",v=>set({thorn:v?1:0})),
+   slider("ひし形の飾り（足）",0,2,.05,()=>a.dia||0,v=>{a.dia=v},v=>v?v.toFixed(2):"なし"),slider("刃の先（とがり）",0,2,.05,()=>a.spk||0,v=>{a.spk=v},v=>v?v.toFixed(2):"なし"),
+   slider("筆っぽさ（端が細い）",0,1,1,()=>a.tap||0,v=>{a.tap=v},v=>v?"あり":"なし"),slider("途切れ（ステンシル）",0,2,.05,()=>a.brk||0,v=>{a.brk=v},v=>v?v.toFixed(2):"なし"),
+   slider("ギザギザ（手で削った感じ）",0,1.5,.01,()=>a.rough||0,v=>{a.rough=v},v=>v?v.toFixed(2):"なし")]:
   [slider("太さ",.4,5,.05,()=>a.w,v=>{a.w=v},v=>v.toFixed(2)),chips([["sharp","角：とがる"],["cut","角：カット"],["round","角：まるい"]],a.corner,v=>set({corner:v})),
   a.corner!=="sharp"?slider("角の大きさ",.2,4,.05,()=>a.cr,v=>{a.cr=v},v=>v.toFixed(2)):null,chips([["butt","端：ぴったり"],["square","端：四角く伸ばす"],["round","端：まるい"]],a.cap,v=>set({cap:v}))]),
   slider("傾き（イタリック）",-.4,.6,.01,()=>a.slant,v=>{a.slant=v},v=>v.toFixed(2)),slider("横幅",.5,2,.01,()=>a.wide,v=>{a.wide=v},v=>v.toFixed(2)+"x"),
