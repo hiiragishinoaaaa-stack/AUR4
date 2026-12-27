@@ -337,37 +337,30 @@ void main(){vec2 c=toC(uv);float an=atan(c.y,c.x)+3.14159;float seg=6.28318/6.;f
 void main(){float e=whip(p);float bl=pow(sin(3.14159*p),2.)*.55*amt;vec2 cp=vec2(.3,.5);vec4 acc=vec4(0.);
  for(int i=0;i<16;i++){float f=float(i)/15.;float z=1.+bl*f;vec2 q=(uv-cp)/z+cp;q.x+=e;acc+=q.x<=1.?mA(q):mB(q-vec2(1.,0.));}gl_FragColor=acc/16.;}
 </script>
+<script type="x-shader/x-fragment" id="sh-copyB">
+void main(){gl_FragColor=tB(uv);}
+</script>
 <script type="x-shader/x-fragment" id="sh-brk">
-/* 前の写真が板みたいに割れて、奥の次の写真が見える。v=ひびの中心 wq=(0落ちる/1広がる, 細かさ, すき間, 落ちる向き) wr=(光, 厚み, ズレ, 種) */
+/* 割れた欠片1個ぶん。vS=板の上の元の場所 vN=欠片の番号 vK=(0面/1厚み, 明るさ)。欠片ごとの動きはJS側(GLX.brk)で付ける
+   v=ひびの中心 wq=(0落ちる/1広がる, 細かさ, すき間, 光) */
+varying vec2 vS;varying vec2 vN;varying vec2 vK;uniform sampler2D N;
 float st(float x){return clamp(x,0.,1.);}
-vec2 h2(vec2 n){n+=wr.w;return vec2(hash(dot(n,vec2(17.13,91.7))),hash(dot(n,vec2(63.7,28.31))+4.1));}
-vec2 O;float DM;
+vec4 h4(vec2 n){return texture2D(N,(mod(n,64.)+.5)/64.);}
 float ln(vec2 x){vec2 i=floor(x);vec2 f=fract(x);float a=hash(i.x+i.y*57.);float b=hash(i.x+1.+i.y*57.);float c=hash(i.x+(i.y+1.)*57.);float d=hash(i.x+1.+(i.y+1.)*57.);return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}
-float grow(float r){float F=DM*1.75*(1.-pow(1.-st(p/.34),1.8));return smoothstep(0.,.75*DM,F-r)*(.45+.55*st(p/.5));}
-/* s=板の上の場所。返り値 x:割れ目までの距離（マイナス＝すき間の中） y:割れ具合 zw:かけらの番号、cen:かけらの真ん中
-   線ごとに「開く・細い・閉じたまま」を変えて、中心から外へ向かう線を先に割る */
-vec4 piece(vec2 s,out vec2 cen){vec2 d=s-O;d+=(vec2(ln(s*17.+3.),ln(s*17.+41.))-.5)*.030+(vec2(ln(s*43.+7.),ln(s*43.+77.))-.5)*.011;
- float r=length(d);vec2 rd=r>.001?d/r:vec2(0.,1.);float f=wq.y*pow(r+.05,-.34);vec2 u=d*f;vec2 n=floor(u);vec2 fr=fract(u);vec2 mg=vec2(0.);vec2 mr=vec2(0.);float md=9.;
- for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 g=vec2(float(i),float(j));vec2 q=g+h2(n+g)-fr;float e=dot(q,q);if(e<md){md=e;mr=q;mg=g;}}
- float g0=grow(length(s-O));float nz=ln(s*13.+19.)*.6+ln(s*29.+5.)*.4;float wd=(.35+1.3*ln(s*10.+61.))*(1.+.35*exp(-r*6.));float op=wq.x>.5?pow(st((p-.28)/.72),1.6)*.085:0.;float sc=1./(f*.76);
- float sd=9.;for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){vec2 g=mg+vec2(float(i),float(j));vec2 q=g+h2(n+g)-fr;vec2 df=q-mr;if(dot(df,df)<.0001)continue;vec2 nm=normalize(df);
-  float eh=hash(dot(2.*n+g+mg,vec2(7.13,3.71))+wr.w*.7);float ra=1.-abs(dot(nm,rd));float am=st((g0*(1.75+.35*eh)-nz*.95-.42*(1.-ra)-.12-.75*step(eh,.2))/.55);
-  float w=wq.z*am*wd*(.45+1.1*eh)+op;sd=min(sd,dot(.5*(mr+q),nm)*sc-(w<.0003?-.004:w));}
- cen=s+mr/f;return vec4(sd,g0,n+mg);}
-float inside(vec2 q){float d=wq.w;return d<.5?q.y:d<1.5?1.-q.y:d<2.5?1.-q.x:q.x;}
-/* その場所の板の色（a=板があるか） */
-vec4 sheet(vec2 s){vec2 cn;vec4 k=piece(s,cn);float g=k.y;vec2 h=h2(k.zw+31.);vec2 e=h2(k.zw+77.);
- vec2 q=cn+rot(s-cn,(h.x-.5)*.2*wr.z*g)-(e-.5)*.018*wr.z*g;vec2 uq=toU(q);float aa=1.1/res.y;
- float ed=wq.x>.5?1.:inside(uq)-(h.y*.03+ln(s*24.+9.)*.007)*wr.z*g;
- float al=smoothstep(-aa,aa,k.x)*smoothstep(-aa,aa,ed);vec4 c=mA(uq);
- c.rgb*=mix(1.,mix(.55,1.,smoothstep(0.,.0035,min(k.x,ed)))*(.92+.16*e.x),g);c.a*=al;return c;}
-void main(){vec2 c=toC(uv);O=toC(v);DM=length(max(abs(toC(vec2(0.))-O),abs(toC(vec2(1.))-O)));
- float dr=wq.w;vec2 dv=dr<.5?vec2(0.,1.):dr<1.5?vec2(0.,-1.):dr<2.5?vec2(-ar,0.):vec2(ar,0.);
- float off=wq.x<.5?1.14*(p*p*.95+p*.05):0.;vec2 s=c-dv*off;if(wq.x>.5)s=O+(s-O)/(1.+.16*p*p);
- float ed=inside(toU(s));vec4 a=sheet(s);float fl=wr.x*pow(1.-st(p/.3),1.5);
- vec4 back=tB(uv);float sh=wq.x<.5?.42*exp(min(0.,ed-.012)*50.)*(1.-smoothstep(.012,.06,ed))*st(p*8.):0.;back=over(vec4(0.,0.,0.,sh),back);
- if(a.a<.995&&wr.y>.01){vec4 w=sheet(s-vec2(.0025,.0065)*wr.y);w.rgb*=.13;back=over(w,back);}
- a.rgb=mix(a.rgb,vec3(1.),fl);gl_FragColor=over(a,back);}
+void main(){vec2 s=vS;vec2 n0=floor(vN+.5);vec2 O=toC(v);float DM=length(max(abs(toC(vec2(0.))-O),abs(toC(vec2(1.))-O)));
+ vec2 d=s-O;float r0=length(d);d+=(vec2(ln(s*17.+3.),ln(s*17.+41.))-.5)*.030+(vec2(ln(s*43.+7.),ln(s*43.+77.))-.5)*.011;
+ float r=length(d);vec2 rd=r>.001?d/r:vec2(0.,1.);float f=wq.y*pow(r+.05,-.34);vec2 u=d*f;vec2 mr=n0+h4(n0).xy-u;
+ float g0=smoothstep(0.,.75*DM,DM*1.75*(1.-pow(1.-st(p/.34),1.8))-r0)*(.45+.55*st(p/.5));
+ float nz=ln(s*13.+19.)*.6+ln(s*29.+5.)*.4;float wd=(.35+1.3*ln(s*10.+61.))*(1.+.35*exp(-r*6.));float op=wq.x>.5?pow(st((p-.28)/.72),1.6)*.085:0.;float sc=1./(f*.76);
+ /* 線ごとに「開く・細い・閉じたまま」を変えて、中心から外へ向かう線を先に割る */
+ float aa=1.1/res.y;float sd=9.;for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){if(i==0&&j==0)continue;vec2 g=vec2(float(i),float(j));vec2 q=n0+g+h4(n0+g).xy-u;vec2 nm=normalize(q-mr+vec2(.00001,0.));
+  float eh=h4(2.*n0+g).z;float ra=1.-abs(dot(nm,rd));float am=st((g0*(1.75+.35*eh)-nz*.95-.42*(1.-ra)-.12-.75*step(eh,.2))/.55);
+  float w=wq.z*am*wd*(.45+1.1*eh)+op;sd=min(sd,dot(.5*(mr+q),nm)*sc-(w<.0003?-.004:w));if(sd<-aa)discard;}
+ vec2 uq=toU(s);float ed=min(min(uq.x,1.-uq.x)*ar,min(uq.y,1.-uq.y));
+ float al=smoothstep(-aa,aa,sd)*smoothstep(-aa,aa,ed+aa*1.01);if(al<.004)discard;
+ vec4 c=texture2D(A,clamp(uq,0.,1.));
+ if(vK.x>.5)c.rgb*=.13;else{c.rgb*=mix(1.,mix(.55,1.,smoothstep(0.,.0035,sd)),g0)*vK.y;c.rgb=mix(c.rgb,vec3(1.),wq.w);}
+ gl_FragColor=vec4(c.rgb,c.a*al);}
 </script>
 <script type="x-shader/x-fragment" id="sh-tri">
 void main(){float mode=floor(v.x+.5);float n=3.;bool vert=mode>2.5&&mode<3.5||mode>4.5;float cd=vert?uv.x:uv.y;float bi=floor(clamp(cd,0.,.9999)*n);
@@ -1020,7 +1013,52 @@ const GLX=(()=>{try{const c=document.createElement("canvas");const gl=c.getConte
   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,tB);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,b||EMPTY);
   const u=q.u,vv=o.v||[0,0];gl.uniform1i(u.A,0);gl.uniform1i(u.B,1);gl.uniform1f(u.p,o.p||0);gl.uniform1f(u.ar,W/H);gl.uniform1f(u.amt,o.amt??1);gl.uniform1f(u.seed,o.seed||0);gl.uniform2f(u.v,vv[0],vv[1]);gl.uniform1f(u.rgb,o.rgb||0);gl.uniform2f(u.res,W,H);const w4=o.w||[0,0,0,0];gl.uniform4f(u.wq,w4[0],w4[1],w4[2],w4[3]);const w5=o.w2||[0,0,0,0];gl.uniform4f(u.wr,w5[0],w5[1],w5[2],w5[3]);
   gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.enableVertexAttribArray(q.loc);gl.vertexAttribPointer(q.loc,2,gl.FLOAT,false,0,0);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);return c};
- return {run}}catch(e){return null}})();
+
+ /* ---- 割れる切り替え：欠片を1個ずつ別の四角で描いて、それぞれ勝手に動かす ---- */
+ const NT=new Uint8Array(64*64*4);{let sd=20261227;for(let i=0;i<NT.length;i++){sd=(sd*16807)%2147483647;NT[i]=sd>>>11&255}}
+ let nTex=null,bBuf=null,bPr=null,bCell=null;const nz=(x,y,k)=>NT[(((y%64)+64)%64*64+((x%64)+64)%64)*4+k]/255;
+ const brkPr=()=>{if(bPr||bad.has("brk"))return bPr;const vs=shd(gl.VERTEX_SHADER,"attribute vec2 pos;attribute vec2 aS;attribute vec2 aN;attribute vec2 aK;varying vec2 uv;varying vec2 vS;varying vec2 vN;varying vec2 vK;void main(){uv=vec2(0.);vS=aS;vN=aN;vK=aK;gl_Position=vec4(pos,0.,1.);}"),fs=shd(gl.FRAGMENT_SHADER,`precision ${hp} float;\n`+src("sh-head")+"\n"+src("sh-brk"));
+  if(!vs||!fs){bad.add("brk");return null}const pr=gl.createProgram();gl.attachShader(pr,vs);gl.attachShader(pr,fs);gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS)){bad.add("brk");return null}
+  const u={};for(const k of ["A","N","p","ar","v","res","wq"])u[k]=gl.getUniformLocation(pr,k);const at={};for(const k of ["pos","aS","aN","aK"])at[k]=gl.getAttribLocation(pr,k);
+  nTex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,nTex);for(const [k,x] of [[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,x);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,64,64,0,gl.RGBA,gl.UNSIGNED_BYTE,NT);bBuf=gl.createBuffer();return bPr={pr,u,at}};
+ /* 欠片の形（真ん中と大きさ）を先に計算しておく */
+ const brkCells=(ar,ox,oy,fine,seed)=>{const key=[ar.toFixed(4),ox.toFixed(3),oy.toFixed(3),fine,seed].join();if(bCell&&bCell.key===key)return bCell;const L=[],off=seed*5;
+  const inv=(ux,uy)=>{const ru=Math.hypot(ux,uy);let lo=0,hi=4;for(let i=0;i<26;i++){const m=(lo+hi)/2;m*fine*Math.pow(m+.05,-.34)<ru?lo=m:hi=m}const k=ru>1e-6?lo/ru:0;return [ox+ux*k,oy+uy*k]};
+  const R=Math.ceil(Math.hypot(ar/2+Math.abs(ox),.5+Math.abs(oy))*fine*.98)+2;
+  for(let y=-R;y<=R;y++)for(let x=-R;x<=R;x++){const nx=x,ny=y,P0=[nx+nz(nx+off,ny,0),ny+nz(nx+off,ny,1)];let pg=[[P0[0]-3,P0[1]-3],[P0[0]+3,P0[1]-3],[P0[0]+3,P0[1]+3],[P0[0]-3,P0[1]+3]];
+   for(let j=-2;j<=2&&pg.length;j++)for(let i=-2;i<=2;i++){if(!i&&!j)continue;const qx=nx+i+nz(nx+i+off,ny+j,0),qy=ny+j+nz(nx+i+off,ny+j,1),dx=qx-P0[0],dy=qy-P0[1],m=(qx+P0[0])/2*dx+(qy+P0[1])/2*dy,o=[];
+     for(let a=0;a<pg.length;a++){const A=pg[a],B=pg[(a+1)%pg.length],da=A[0]*dx+A[1]*dy-m,db=B[0]*dx+B[1]*dy-m;if(da<=0)o.push(A);if((da<0&&db>0)||(da>0&&db<0)){const t=da/(da-db);o.push([A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t])}}pg=o}
+   if(pg.length<3)continue;let a0=9,b0=9,a1=-9,b1=-9,sx=0,sy=0;for(const q of pg){const [X,Y]=inv(q[0],q[1]);a0=Math.min(a0,X);a1=Math.max(a1,X);b0=Math.min(b0,Y);b1=Math.max(b1,Y);sx+=X;sy+=Y}
+   a0=Math.max(a0-.028,-ar/2-.004);a1=Math.min(a1+.028,ar/2+.004);b0=Math.max(b0-.028,-.504);b1=Math.min(b1+.028,.504);if(a1<=a0||b1<=b0)continue;
+   L.push({nx:nx+off,ny,x:clamp(sx/pg.length,-ar/2,ar/2),y:clamp(sy/pg.length,-.5,.5),a0,a1,b0,b1,h:[0,1,2,3].map(k=>nz(nx+off+29,ny+17,k)),h2:[0,1,2,3].map(k=>nz(nx+off+11,ny+43,k))})}
+  L.sort((a,b)=>a.h2[3]-b.h2[3]);return bCell={key,L,off}};
+ const brk=(a,b,o,W,H)=>{const q=brkPr();if(!q||gl.isContextLost())return null;const ar=W/H,B=o.b,p=o.p,ss=x=>{x=clamp(x);return x*x*(3-2*x)};
+  /* 奥の次の写真 */
+  if(!run("copyB",null,b,{p:0},W,H))return null;
+  const ox=(B.ox-.5)*ar,oy=B.oy-.5,C=brkCells(ar,ox,oy,B.fine,B.seed),DM=Math.hypot(ar/2+Math.abs(ox),.5+Math.abs(oy)),grow=r=>ss((DM*1.75*(1-Math.pow(1-clamp(p/.34),1.8))-r)/(.75*DM))*(.45+.55*clamp(p/.5));
+  const D=B.dir,ax=D<1.5?[1,0]:[0,1],dn=[[0,1],[0,-1],[-1,0],[1,0]][D],hw=D<1.5?ar/2:.5,ext=D<1.5?1:ar,mid=D<1.5?ox:oy,V0=[],V1=[],V2=[];let V=V0;
+  for(const c of C.L){const g=grow(Math.hypot(c.x-ox,c.y-oy)),ms=B.mess*g;let px=c.x+(c.h2[0]-.5)*.016*ms,py=c.y+(c.h2[1]-.5)*.016*ms,rt=(c.h[0]-.5)*.18*ms,k=1,lit=1+(c.h[1]-.5)*.15*g,mv=0;
+   if(B.md<.5){const lat=(c.x*ax[0]+c.y*ax[1])-mid,far=clamp(Math.abs(lat)/hw),dp=(c.x*dn[0]+c.y*dn[1])/ext;
+     /* 真ん中が先に抜けて、端はあとから真ん中へ寄りながら落ちる。下の欠片ほど少し先 */
+     const t0=.13+.17*far+.10*(.5-dp)*.6+.09*c.h[2]*B.tum,tu=clamp((p-t0)/(1-t0)),T=p>t0?tu:0;mv=T;
+     if(T>0){const fall=(1.28+.25*c.h[3])*ext*(T*T*.9+T*.1),pull=Math.min(1.25,B.pull*(.85+.35*c.h2[2]))*(1-Math.pow(1-T,1.7)),wob=(c.h[1]-.5)*.10*B.tum*T;
+      px+=dn[0]*fall+ax[0]*(-lat*pull+wob);py+=dn[1]*fall+ax[1]*(-lat*pull+wob);
+      rt+=((lat>0?-1:1)*(D%3?-1:1)*far*.9*Math.min(1,B.pull)+(c.h[0]-.5)*2.6*B.tum)*T;k=1-(.12+.22*c.h2[2])*T*Math.min(1,B.tum);lit*=1-.18*T+.22*Math.sin(rt*2+c.h[1]*6)*T}}
+   else{const z=1+.16*p*p;px=ox+(px-ox)*z;py=oy+(py-oy)*z;k=z*(1-ss((p-.74)/.25));rt+=(c.h[0]-.5)*1.4*B.tum*ss((p-.3)/.7)}
+   const cs=Math.cos(rt)*k,sn=Math.sin(rt)*k,pt=(sx,sy,wx,wy,w)=>{const dx=sx-c.x,dy=sy-c.y,X=px+dx*cs-dy*sn+wx,Y=py+dx*sn+dy*cs+wy;V.push(X/ar*2,-Y*2,sx,sy,c.nx,c.ny,w,lit)};
+   if(Math.abs(px)-.3>ar/2||Math.abs(py)-.3>.5)continue;
+   const quad=(wx,wy,w)=>{pt(c.a0,c.b0,wx,wy,w);pt(c.a1,c.b0,wx,wy,w);pt(c.a0,c.b1,wx,wy,w);pt(c.a0,c.b1,wx,wy,w);pt(c.a1,c.b0,wx,wy,w);pt(c.a1,c.b1,wx,wy,w)};
+   /* まだ動いてない欠片の厚みは、全部の面より奥に描く（ほかの欠片に黒い線がかぶらないように） */
+   if(B.th>.01&&g>.02){V=V0;quad(.0025*B.th,.0065*B.th,1)}
+   if(mv>0){V=V2;const q=Math.min(1,mv*5)*B.th;if(q>.02)quad(.0025*q,.0065*q,1);quad(0,0,0)}else{V=V1;quad(0,0,0)}}
+  V=new Float32Array(V0.length+V1.length+V2.length);V.set(V0,0);V.set(V1,V0.length);V.set(V2,V0.length+V1.length);if(!V.length)return c;
+  gl.useProgram(q.pr);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tA);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,a||EMPTY);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,nTex);
+  const u=q.u;gl.uniform1i(u.A,0);gl.uniform1i(u.N,2);gl.uniform1f(u.p,p);gl.uniform1f(u.ar,ar);gl.uniform2f(u.v,B.ox,B.oy);gl.uniform2f(u.res,W,H);gl.uniform4f(u.wq,B.md,B.fine,B.gap,B.fl*Math.pow(1-clamp(p/.3),1.5));
+  gl.bindBuffer(gl.ARRAY_BUFFER,bBuf);gl.bufferData(gl.ARRAY_BUFFER,V,gl.DYNAMIC_DRAW);let of=0;for(const k of ["pos","aS","aN","aK"]){gl.enableVertexAttribArray(q.at[k]);gl.vertexAttribPointer(q.at[k],2,gl.FLOAT,false,32,of);of+=8}
+  gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.drawArrays(gl.TRIANGLES,0,V.length/8);gl.disable(gl.BLEND);
+  for(const k of ["pos","aS","aN","aK"])gl.disableVertexAttribArray(q.at[k]);gl.activeTexture(gl.TEXTURE0);return c};
+ return {run,brk}}catch(e){return null}})();
 const GLT={brk_fall:{sh:"brk",md:0},brk_open:{sh:"brk",md:1},gather_ud:{sh:"gather",v:[0,.45]},gather_lr:{sh:"gather",v:[1,.45]},gather_4:{sh:"gather",v:[2,.45]},gather_lrv:{sh:"gather",v:[3,.45]},gather_udv:{sh:"gather",v:[4,.45]},shape_circle:{sh:"shape",sid:0},shape_diamond:{sh:"shape",sid:1},shape_square:{sh:"shape",sid:2},shape_star:{sh:"shape",sid:3},shape_heart:{sh:"shape",sid:4},shape_hex:{sh:"shape",sid:5},shape_tri:{sh:"shape",sid:6},shape_cross:{sh:"shape",sid:7},shape_dots:{sh:"shape",sid:8},shape_grid:{sh:"shape",sid:9},shape_dgrid:{sh:"shape",sid:10},wipe_slash:{sh:"wipe",mode:0,ang:30},wipe_stripe:{sh:"wipe",mode:1,ang:20,cnt:6},wipe_slice:{sh:"wipe",mode:2,cnt:8},wipe_clock:{sh:"wipe",mode:3},wipe_splith:{sh:"wipe",mode:4},wipe_zigzag:{sh:"wipe",mode:5,cnt:10},wipe_quad:{sh:"wipe",mode:6},wipe_cut:{sh:"wipe",mode:7,ang:-25},wipe_bar:{sh:"wipe",mode:8,ang:0},fade_white:{sh:"fadex",mode:0},fade_black:{sh:"fadex",mode:1},fade_glow:{sh:"fadex",mode:2},fade_luma:{sh:"fadex",mode:3},fade_zoom:{sh:"fadex",mode:4},fade_soft:{sh:"fadex",mode:5},fade_rgb:{sh:"fadex",mode:6},open_slit:{sh:"open",os:0,ang:0},open_slith:{sh:"open",os:0,ang:90},open_slitd:{sh:"open",os:0,ang:25},open_circle:{sh:"open",os:1},open_dia:{sh:"open",os:2},open_fan:{sh:"open",os:3,cnt:12,ang:0},open_jag:{sh:"open",os:4,jag:.85},fade_bandh:{sh:"fadex",mode:7},fade_bandv:{sh:"fadex",mode:8},fade_radial:{sh:"fadex",mode:9},fade_blur:{sh:"fadex",mode:10},fade_dark:{sh:"fadex",mode:11},fade_ripple:{sh:"fadex",mode:12},fade_spin:{sh:"fadex",mode:13},fade_leak:{sh:"fadex",mode:14},fade_zoomout:{sh:"fadex",mode:15},jikuu:{sh:"jikuu"},door:{sh:"door"},blinds:{sh:"blinds"},liquid:{sh:"liquid"},burn:{sh:"burn"},tiles:{sh:"tiles"},zoomspin:{sh:"zoomspin"},echo:{sh:"echo"},dissolve:{sh:"dissolve"},splitsuck:{sh:"splitsuck"},shard:{sh:"shard"},zoomwhip:{sh:"zoomwhip"},tri_fade:{sh:"tri",v:[4,0]},tri_fadev:{sh:"tri",v:[5,0]},tri_down:{sh:"tri",v:[0,0]},tri_lr:{sh:"tri",v:[1,0]},tri_up:{sh:"tri",v:[2,0]},tri_col:{sh:"tri",v:[3,0]},suck:{sh:"suck"},uzu:{sh:"uzu"},glitchsuck:{sh:"gsuck"},glitch:{sh:"glitch"},right:{sh:"slidex",dir:0},left:{sh:"slidex",dir:1},up:{sh:"slidex",dir:2},down:{sh:"slidex",dir:3},card:{sh:"card"},wipe_line:{sh:"wipe",mode:0,ang:0,bw:1.2},wipe_pizza:{sh:"wipe",mode:11,ang:0,cnt:4,sp:.26},wipe_pizza6:{sh:"wipe",mode:11,ang:0,cnt:6,sp:.26},wipe_pizza8:{sh:"wipe",mode:11,ang:0,cnt:8,sp:.26},wipe_chev:{sh:"wipe",mode:13,ang:0,bw:0,inv:.535},vshake:{sh:"vshake"},wipe_split2:{sh:"wipe",mode:9},wipe_wedge:{sh:"wipe",mode:10,cnt:8},ref_fan12:{sh:"wipe",mode:10,cnt:12},ref2_barcode:{sh:"ref",md:9},ref2_blocks:{sh:"ref",md:10},ref2_slicev:{sh:"ref",md:11},ref2_lens:{sh:"ref",md:6},ref2_panels:{sh:"ref",md:7},ref2_glass:{sh:"ref",md:8},ref2_side:{sh:"gather",v:[3,.45]},ref2_mirror:{sh:"slidex",dir:3},ref2_cardc:{sh:"card",def:{cdir:"c",tilt:-22,s0:.15,s1:.4,bendC:.1,flash:.2,inF:.45,hold:.1}},ref2_diamond:{sh:"card",def:{cdir:"c",tilt:45,s0:.12,s1:.42,bendC:0,flash:.3,inF:.5,hold:.12}},ref2_white:{sh:"ref",md:12},ref_lid:{sh:"ref",md:0},ref_circlehold:{sh:"ref",md:1},ref_lumapop:{sh:"ref",md:2},ref_rise:{sh:"ref",md:3},ref_xsplit:{sh:"ref",md:4},ref_half:{sh:"ref",md:5},ref_cardl:{sh:"card",def:{cdir:"l",tilt:-15,s0:.3,s1:.55,bendC:.15,flash:.25,inF:.5,hold:.08}},ref_cardpop:{sh:"card",def:{cdir:"c",tilt:0,s0:.12,s1:.3,bendC:.1,flash:.3,inF:.45,hold:.15}},zoomin:{sh:"zoomin"},zoomout:{sh:"zoomout"},spinswap:{sh:"spin2"},
  whiteflash:{sh:"whiteflash"},rgbflash:{sh:"rgbflash"},shakecut:{sh:"shakecut"},stretch:{sh:"stretch"},pixel:{sh:"pixel"},wave:{sh:"wave"},circle:{sh:"circle"},flip:{sh:"flip"},blurx:{sh:"blurx"},xfade:{sh:"xfade"},st_xbar:{sh:"storm",v:[27,0],bcol:"#000000"},st_xbarv:{sh:"storm",v:[27,1],bcol:"#000000"},st_xbarw:{sh:"storm",v:[27,0],bcol:"#ffffff"},st_tiltcard:{sh:"storm",v:[26,0]},st_slices:{sh:"storm",v:[0,0]},st_tint:{sh:"storm",v:[1,0]},st_rows:{sh:"storm",v:[2,0]},st_blocks:{sh:"storm",v:[3,0]},st_panels:{sh:"storm",v:[4,0]},st_tear:{sh:"storm",v:[5,0]},st_zband:{sh:"storm",v:[6,0]},st_cols:{sh:"storm",v:[7,0]},st_smoke:{sh:"storm",v:[8,0]},st_wave:{sh:"storm",v:[9,0]},st_collapse:{sh:"storm",v:[10,0]},st_crumble:{sh:"storm",v:[11,0]},st_rects:{sh:"storm",v:[12,0]},st_corners:{sh:"storm",v:[13,0]},st_mini:{sh:"storm",v:[14,0]},st_cquad:{sh:"storm",v:[15,0]},st_redray:{sh:"storm",v:[16,0]},st_cross:{sh:"storm",v:[17,0]},st_bspread:{sh:"storm",v:[18,0]},st_triple:{sh:"storm",v:[19,0]},st_mosaic:{sh:"storm",v:[20,0]},st_hglass:{sh:"storm",v:[21,0]},st_vstrip:{sh:"storm",v:[22,0]},st_htear:{sh:"storm",v:[23,0]},st_diag:{sh:"storm",v:[24,0]},st_dline:{sh:"storm",v:[25,0]},sl_left:{sh:"slide2"},sl_right:{sh:"slide2"},sl_up:{sh:"slide2"},sl_down:{sh:"slide2"},sl_cw:{sh:"slide2"},sl_ccw:{sh:"slide2"},sl_swing:{sh:"slide2"},pack_card:{sh:"pack",v:[0,0]},pack_doors:{sh:"pack",v:[1,0]},pack_slit:{sh:"pack",v:[2,0]},pack_gbox:{sh:"pack",v:[3,0]},pack_fan:{sh:"pack",v:[4,0]},pack_twirl:{sh:"pack",v:[5,0]},pack_shrink:{sh:"pack",v:[6,0]},pack_paper:{sh:"pack",v:[7,0]},pack_paperk:{sh:"pack",v:[7,1]},gather_lr_dec:{"sh": "gather", "v": [1, 0.45], "def": {"ge": "dec", "wa": 0.12}},gather_ud_bounce:{"sh": "gather", "v": [0, 0.45], "def": {"ge": "bounce"}},gather_4_wide:{"sh": "gather", "v": [2, 0.38], "def": {"wa": 0.3, "size": 0.38}},gather_lrv_dec:{"sh": "gather", "v": [3, 0.5], "def": {"ge": "dec", "size": 0.5}},ref_cardr:{"sh": "card", "def": {"cdir": "r", "tilt": 15, "s0": 0.3, "s1": 0.55, "bendC": 0.15, "flash": 0.25, "inF": 0.5, "hold": 0.08}},ref_cardt:{"sh": "card", "def": {"cdir": "t", "tilt": -8, "s0": 0.3, "s1": 0.55, "bendC": 0.12, "flash": 0.25, "inF": 0.5, "hold": 0.08}},ref_cardb:{"sh": "card", "def": {"cdir": "b", "tilt": 8, "s0": 0.3, "s1": 0.55, "bendC": 0.12, "flash": 0.25, "inF": 0.5, "hold": 0.08}},ref2_cardc2:{"sh": "card", "def": {"cdir": "c", "tilt": 22, "s0": 0.15, "s1": 0.4, "bendC": 0.1, "flash": 0.2, "inF": 0.45, "hold": 0.1}},shape_square_spin:{"sh": "shape", "sid": 2, "def": {"spin": 0.7}},shape_diamond_spin:{"sh": "shape", "sid": 1, "def": {"spin": 0.7}},shape_tri_spin:{"sh": "shape", "sid": 6, "def": {"spin": 0.8}},shape_hex_spin:{"sh": "shape", "sid": 5, "def": {"spin": 0.6}},shape_cross_spin:{"sh": "shape", "sid": 7, "def": {"spin": 1}},shape_star_fast:{"sh": "shape", "sid": 3, "def": {"spin": 1.6, "zm": 0.6}},shape_circle_low:{"sh": "shape", "sid": 0, "def": {"cy": 0.78}},shape_heart_spin:{"sh": "shape", "sid": 4, "def": {"spin": 0.45}},open_slitd2:{"sh": "open", "os": 0, "ang": -25},open_fan6:{"sh": "open", "os": 3, "cnt": 6, "ang": 0},open_fan24:{"sh": "open", "os": 3, "cnt": 24, "ang": 0},ref_lid_thin:{"sh": "ref", "md": 0, "def": {"lidk": 0.15}},ref_lid_deep:{"sh": "ref", "md": 0, "def": {"lidk": 0.6}},wipe_cutxx:{"sh":"wipe","mode":14,"ang":-30},wipe_cut2x:{"sh":"wipe","mode":15,"ang":-22},wipe_cut2xv:{"sh":"wipe","mode":15,"ang":-75},wipe_cut2:{"sh": "wipe", "mode": 7, "ang": 25},wipe_cutv:{"sh": "wipe", "mode": 7, "ang": -80},wipe_cuth:{"sh": "wipe", "mode": 7, "ang": -4},wipe_cutx:{"sh": "wipe", "mode": 7, "ang": -45},wipe_slash2:{"sh": "wipe", "mode": 0, "ang": -30},wipe_pizza3:{"sh": "wipe", "mode": 11, "ang": 0, "cnt": 3, "sp": 0.26},ref_fan6:{"sh": "wipe", "mode": 10, "cnt": 6},ref_fan24:{"sh": "wipe", "mode": 10, "cnt": 24},wipe_stripe3:{"sh": "wipe", "mode": 1, "ang": 20, "cnt": 3},wipe_stripe2:{"sh": "wipe", "mode": 1, "ang": -20, "cnt": 10},wipe_slice4:{"sh": "wipe", "mode": 2, "cnt": 4},wipe_slice16:{"sh": "wipe", "mode": 2, "cnt": 16},wipe_zigzag4:{"sh": "wipe", "mode": 5, "cnt": 4},wipe_linev:{"sh": "wipe", "mode": 0, "ang": 90, "bw": 1.2}};
 const GLFX={sharpen:1,halftone:1,edge:1,vhs:1,leak:1,bloom:1,mosaic:1,posterize:1,wavefx:1};
@@ -1718,13 +1756,13 @@ function drawFull0(it,t,X,W,H){
   if(PAIRSET.has(it.tin.type)&&t-it.start<it.tin.dur){const pp=cvEval(it.tin.cv,clamp((t-it.start)/Math.max(.01,it.tin.dur))),A=prevOf(it);
    const gt=GLX&&GLT[it.tin.type];
    if(gt){const NE={sc:1,dx:0,dy:0,rot:0,alpha:1,zb:0,mb:0,mx:0,my:0};prepLay(layB,lbx,W,H);drawItem(it,t,lbx,W,H,NE);prepLay(layA,lax,W,H);if(A)drawItem(A,A.start+A.dur-1e-3,lax,W,H,{...NE,isA:true});
-    const go=GLX.run(gt.sh,layA,layB,glOpts(it,gt,pp,t),W,H);if(go){X.drawImage(go,0,0,W,H);return}}
+    const go=gt.sh==="brk"?GLX.brk(layA,layB,glOpts(it,gt,pp,t),W,H):GLX.run(gt.sh,layA,layB,glOpts(it,gt,pp,t),W,H);if(go){X.drawImage(go,0,0,W,H);return}}
    if(["suck","uzu","splitsuck"].includes(it.tin.type)){drawSuck(it,A,t,pp,X,W,H);return}
    if(it.tin.type==="glitchsuck"||it.tin.type==="glitch"){drawGlitch(it,A,t,pp,X,W,H,it.tin.type==="glitchsuck");return}
    const sp=pairStates(it.tin.type,pp,W,H),drawA=()=>{if(A)drawItem(A,A.start+A.dur-1e-3,X,W,H,sp.A)};
    if(sp.aTop){drawItem(it,t,X,W,H,sp.B);drawA()}else{drawA();drawItem(it,t,X,W,H,sp.B)}}
   else if(GLX&&BRK.includes(it.tout.type)&&t>it.start+it.dur-it.tout.dur&&!nextOf(it)){const tr=it.tout,pp=cvEval(tr.cv,clamp((t-(it.start+it.dur-tr.dur))/Math.max(.01,tr.dur)));prepLay(layA,lax,W,H);drawItem(it,t,lax,W,H,{sc:1,dx:0,dy:0,rot:0,alpha:1,zb:0,mb:0,mx:0,my:0});
-   const go=GLX.run("brk",layA,null,glOpts({...it,tin:tr},GLT[tr.type],pp,t),W,H);if(go)X.drawImage(go,0,0,W,H);else drawItem(it,t,X,W,H)}
+   const go=GLX.brk(layA,null,glOpts({...it,tin:tr},GLT[tr.type],pp,t),W,H);if(go)X.drawImage(go,0,0,W,H);else drawItem(it,t,X,W,H)}
   else drawItem(it,t,X,W,H)}
 function renderFrame(t,C,X){
  const W=C.width,H=C.height;
@@ -1848,7 +1886,7 @@ window.addEventListener("pointermove",e=>{if(!od)return;if(!od.started){if(Math.
  const created=setProp(it,patch);markFast();needDraw=true;if(created){buildTL();updKfBtn()}updMoveVals()});
 window.addEventListener("pointerup",()=>{if(!od)return;const was=od.started;od=null;ovl._k="";if(was){save();buildTL();updKfBtn();if(tool)renderPanel()}needDraw=true});
 window.addEventListener("resize",()=>{ovl._k="";needDraw=true});
-const APPV="v64";
+const APPV="v65";
 async function forceUpdate(){ovShow("最新版を読み込んでいます…");try{await saveNow()}catch(e){}try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}try{const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.update().catch(()=>{})))}catch(e){}location.replace(location.pathname+"?v="+Date.now())}
 setTimeout(()=>{try{const lv=localStorage.getItem("aura_v");if(lv!==APPV){localStorage.setItem("aura_v",APPV);if(lv)toast("AURA "+APPV+" に更新されました")}}catch(e){}},1500);
 let fastUntil=0,fastPend=false;const fastC=document.createElement("canvas"),fastX=fastC.getContext("2d");let PICK=null;document.addEventListener("pointerdown",e=>{if(!PICK)return;const r=cv.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)return;e.preventDefault();e.stopImmediatePropagation();const f=PICK;PICK=null;f(clamp((e.clientX-r.left)/r.width),clamp((e.clientY-r.top)/r.height))},true);
@@ -2185,7 +2223,7 @@ function glOpts(it,gt,pp,t){let tr=it.tin;if(gt.def){tr={...gt.def};for(const k 
  else if(gt.sh==="slidex"){o.w=[tr.s0??1,tr.s1??1,tr.bendS??0,tr.tilt??0];o.w2=[gt.dir,tr.settle??1,0,0];o.rgb=tr.blur??.8}
  else if(gt.sh==="card"){const d=gt.def||{},g=(k,v)=>tr[k]??d[k]??v;o.w=[g("s0",.5),g("s1",.48),g("bendC",.45),g("flash",.5)];o.w2=[g("inF",.42),g("hold",.12),CDIR[g("cdir","r")]??0,g("tilt",-25)];o.rgb=g("blur",.6)}
  else if(gt.sh==="ref"){const HS={b:0,t:1,l:2,r:3};o.v=[tr.ox??.5,tr.oy??(gt.md===3?1:.5)];o.w=[gt.md,gt.md===0?(tr.lidk??.35):gt.md===1?(tr.stop??.5):gt.md===2?(tr.dark?1:0):gt.md===5?HS[tr.half||"b"]:0,0,0];o.rgb=tr.blur??.6}
- if(gt.sh==="brk"){o.v=[tr.ox??.5,tr.oy??.45];o.w=[gt.md,tr.bfine??10,(tr.bgap??1)*.0052,({down:0,up:1,left:2,right:3})[tr.bdir||"down"]];o.w2=[tr.bfl??.6,tr.bth??1,tr.bmess??1,(tr.bseed||0)*13.7]}
+ if(gt.sh==="brk")o.b={md:gt.md,ox:tr.ox??.5,oy:tr.oy??.45,fine:tr.bfine??10,gap:(tr.bgap??1)*.0052,dir:({down:0,up:1,left:2,right:3})[tr.bdir||"down"],fl:tr.bfl??.6,th:tr.bth??1,mess:tr.bmess??1,seed:tr.bseed||0,pull:tr.bpull??.75,tum:tr.btum??1};
  if(gt.sh==="whiteflash"){const hx=tr.fcol||"#ffffff";o.w=[parseInt(hx.slice(1,3),16)/255,parseInt(hx.slice(3,5),16)/255,parseInt(hx.slice(5,7),16)/255,1];o.w2=[tr.fn??1,tr.fk??7,tr.fgap??.12,tr.ffade||0]}
  return o}
 const PAIR_CAT=[["参考パック2",["ref2_barcode","ref2_cardc","ref2_side","ref2_blocks","ref2_diamond","ref2_slicev","ref2_white","ref2_lens","ref2_panels","ref2_glass","ref2_mirror"]],["参考パック",["ref_lid","ref_circlehold","ref_lumapop","ref_fan12","ref_cardl","ref_rise","ref_xsplit","ref_half","ref_cardpop"]],["開く",["open_slit","open_slith","open_slitd","open_circle","open_dia","open_fan","open_jag"]],["図形",["shape_circle","shape_diamond","shape_square","shape_star","shape_heart","shape_hex","shape_tri","shape_cross","shape_dots","shape_grid","shape_dgrid","circle"]],
@@ -2200,8 +2238,9 @@ const PL=Object.fromEntries(PAIR);let transCat=null;
 function segBool(cur,a,b,fn){return h("div",{class:"seg"},h("button",{class:cur?"":"on",onclick:()=>fn(false)},a),h("button",{class:cur?"on":"",onclick:()=>fn(true)},b))}
 function brkOpts(tr,ty,play){const set=(k,v)=>{snap();tr[k]=v;changed(true);renderPanel();play()};return [
   ty==="brk_fall"?sec("落ちる向き"):null,ty==="brk_fall"?chips([["down","下"],["up","上"],["left","左"],["right","右"]],tr.bdir||"down",v=>set("bdir",v)):null,
+  ty==="brk_fall"?slider("真ん中への寄り",0,1.5,.01,()=>tr.bpull??.75,v=>{tr.bpull=v},v=>v?pct(v):"まっすぐ落ちる"):null,slider("バラけ・回転",0,2,.01,()=>tr.btum??1,v=>{tr.btum=v},pct),
   slider("ヒビの細かさ",4,16,.1,()=>tr.bfine??10,v=>{tr.bfine=v},v=>v<8?"大きめ":v>12?"細かい":"ふつう"),slider("すき間の広さ",.2,3,.01,()=>tr.bgap??1,v=>{tr.bgap=v},pct),
-  slider("かけらのズレ",0,2.5,.01,()=>tr.bmess??1,v=>{tr.bmess=v},pct),slider("板の厚み",0,2.5,.01,()=>tr.bth??1,v=>{tr.bth=v},pct),slider("最初の光",0,1,.01,()=>tr.bfl??.6,v=>{tr.bfl=v},v=>v?pct(v):"なし"),
+  slider("ヒビのズレ",0,2.5,.01,()=>tr.bmess??1,v=>{tr.bmess=v},pct),slider("板の厚み",0,2.5,.01,()=>tr.bth??1,v=>{tr.bth=v},pct),slider("最初の光",0,1,.01,()=>tr.bfl??.6,v=>{tr.bfl=v},v=>v?pct(v):"なし"),
   slider("割れ始める場所（横）",0,1,.01,()=>tr.ox??.5,v=>{tr.ox=v},pct),slider("割れ始める場所（縦）",0,1,.01,()=>tr.oy??.45,v=>{tr.oy=v},pct),
   h("div",{class:"btns"},h("button",{class:"btn",onclick:()=>set("bseed",((tr.bseed||0)+1)%50)},"割れ方を変える"),h("button",{class:"btn",onclick:play},"▶ 試す"))].filter(Boolean)}
 function pairOpts(it,pk,play){const tr=it.tin,ty=tr.type,out=[],set=(k,v)=>{snap();tr[k]=v;if(tr.hit&&tr.hit!=="none")setHit(it,tr.hit);changed(true);renderPanel();play()},deg=v=>Math.round(v)+"°";
