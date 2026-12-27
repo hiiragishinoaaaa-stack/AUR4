@@ -62,6 +62,7 @@ body.panel #tlbox{height:128px;min-height:128px}
 .clip.sel{box-shadow:0 0 0 2px var(--acc2);touch-action:none;z-index:2;overflow:visible}
 .clip .gt{position:absolute;left:0;right:0;top:0;height:4px;pointer-events:none;z-index:1}
 body.picking .clip:not(.fx):not(.au){outline:1.5px dashed #ffc93c;outline-offset:-2px}
+.clip .mz{position:absolute;top:0;bottom:0;background:rgba(47,208,192,.34);border:solid #2fd0c0;border-width:0 1.5px;box-sizing:border-box;pointer-events:none;font-style:normal;font-size:9px;line-height:13px;padding-left:4px;color:#d9fffa;overflow:hidden;white-space:nowrap;text-shadow:0 1px 2px #000}
 .clip .tb{position:absolute;top:3px;left:5px;font-size:9px;background:rgba(0,0,0,.55);border-radius:4px;padding:1px 4px;font-style:normal;pointer-events:none}
 .hl,.hr{position:absolute;top:0;bottom:0;width:18px;display:none;background:var(--acc2);z-index:1}
 .hl{left:-2px;border-radius:7px 0 0 7px}.hr{right:-2px;border-radius:0 7px 7px 0}
@@ -1197,11 +1198,14 @@ function afxOffline(oc,dur){const g=afxGraph(oc,oc.destination,false);if(!afxUse
 /* ---- パネル ---- */
 let afxSel=null;
 const AFX_PRE=[["なし",{}],["お風呂",{bath:.75}],["大浴場",{hall:.7}],["水の中",{water:.9,deep:.55}],["深く潜る",{water:1,deep:.85}],["水の中＋響き",{water:.85,deep:.5,bath:.45}]];
+function sndPick(){const L=[...P.audio.map(o=>["au",o]),...P.items.filter(i=>i.type==="video").map(o=>["item",o])].sort((a,b)=>a[1].start-b[1].start);if(!L.length)return [];
+ return [sec("1つの音だけくもらせる"),h("p",{class:"note",style:"margin-top:0"},"曲だけ・この動画だけ、みたいに選べます。押すとその音の設定が開きます。"),
+  h("div",{class:"chips"},...L.map(([k,o])=>h("button",{class:"chip"+(SFX_ON(o)?" on":""),onclick:()=>{select(k,o.id);tool=null;openTool("vol")}},(k==="au"?"♪ ":"🎬 ")+((M[o.mid]||{}).name||"").slice(0,14)+" "+o.start.toFixed(1)+"秒〜")))]}
 function pAfx(pn){const A=P.afxAll=P.afxAll||{};const re=()=>{changed(true);renderPanel();afxTick(T,true)};
  const curP=(AFX_PRE.find(([,o])=>["bath","hall","water"].every(k=>Math.abs((o[k]||0)-(A[k]||0))<.001)&&(!o.water||Math.abs((o.deep??.55)-(A.deep??.55))<.001))||["カスタム"])[0];
  const tryAll=()=>playRange(Math.max(0,T-.2),Math.min(duration(),T+4));
- pn.append(h("p",{class:"note",style:"margin-top:0"},"動画の音・音楽・効果音、ぜんぶまとめてかかります。全体にかけるのと、区間だけ変えるのを組み合わせられます。"),
-  sec("全体にかける"),chips(AFX_PRE.map(([n])=>[n,n]),curP,n=>{snap();const o=AFX_PRE.find(x=>x[0]===n)[1];P.afxAll={...o};re()}),
+ pn.append(h("p",{class:"note",style:"margin-top:0"},"動画の音・音楽・効果音、ぜんぶまとめてかかります。全体にかけるのと、区間だけ変えるのを組み合わせられます。1つの音だけにかけたい時は、下から選んでください。"),
+  ...sndPick(),sec("全体にかける"),chips(AFX_PRE.map(([n])=>[n,n]),curP,n=>{snap();const o=AFX_PRE.find(x=>x[0]===n)[1];P.afxAll={...o};re()}),
   slider("お風呂",0,1,.01,()=>A.bath||0,v=>{A.bath=v},v=>v?pct(v):"オフ"),slider("大浴場",0,1,.01,()=>A.hall||0,v=>{A.hall=v},v=>v?pct(v):"オフ"),
   slider("水の中",0,1,.01,()=>A.water||0,v=>{A.water=v},v=>v?pct(v):"オフ"),slider("こもり具合",0,1,.01,()=>A.deep??.55,v=>{A.deep=v},v=>v<.35?"浅い":v>.7?"深い":"ふつう"),
   h("div",{class:"btns"},h("button",{class:"btn",onclick:tryAll},"▶ 今の位置から試す")),
@@ -1257,7 +1261,7 @@ function stopAud(){audGen++;for(const s of AUD){try{s.stop()}catch(e){}}AUD=[];f
 /* WebAudioで読めない形式の音は、昔の方法（audio要素）で鳴らす */
 function elPlay(a,gen,T0,c0){const m=M[a.mid];if(!m||!m.url)return;const delay=Math.max(0,(c0+(a.start-T0))-AC.currentTime);
  const q={tm:setTimeout(()=>{if(gen!==audGen||!playing)return;const lt=Math.max(0,T-a.start);if(lt>=a.dur)return;const e=new Audio(m.url);q.e=e;e.volume=clamp(a.vol??1);
-  try{const sn=AC.createMediaElementSource(e);sn.connect(busIn()||AC.destination)}catch(x){}
+  try{const sn=AC.createMediaElementSource(e),bs=busIn()||AC.destination;sfxChain(AC,a,sn,AFX,AFX&&a.nofx?AFX.out:bs,AC.currentTime,lt,a.dur-lt)}catch(x){}
   const go=()=>{try{e.currentTime=(a.trimIn||0)+lt}catch(x){}e.play().catch(()=>{});q.st=setTimeout(()=>{try{e.pause()}catch(x){}},(a.dur-lt)*1000)};if(e.readyState>=1)go();else e.addEventListener("loadedmetadata",go,{once:true})},delay*1000)};AUDE.push(q)}
 function fadeAt(a,lt){let f=1;if(a.fin>0)f=Math.min(f,lt/a.fin);if(a.fout>0)f=Math.min(f,(a.dur-lt)/a.fout);return clamp(f)}
 /* 動画(mp4/mov)の中で「音が絵より遅れて始まる」設定（空の編集リスト）を読む。画面録画などで多い。
@@ -1278,9 +1282,35 @@ async function readAoff(mid,blob){if(mid in AOFF)return AOFF[mid];let res=0;try{
 /* 1つの音（音楽・効果音・動画の音）を、タイムラインの位置ぴったりに置く。再生でも書き出しでも同じこれを使うので、ズレ方が同じになる
    ctx=AudioContext/OfflineAudioContext, when=鳴らし始める時刻, lt=クリップの中の何秒目から */
 function vidSnd(o){return o.type==="video"&&(o.vol??1)>0&&!itemHidden(o)&&!o.rev&&avgSpeed(o)<=4&&avgSpeed(o)>=.25}
-function placeSnd(ctx,buf,o,isV,dest,when,lt){let rem=o.dur-lt;if(rem<=.01)return null;
+/* ---- 音ごとの「くもらせる」 ----
+   o.sfx=[{id,start,dur,amt,deep,fin,fout,whole}]（startはクリップの頭から何秒目か）。その音だけがこもり用の道を通るので、ほかの音は普通のまま。 */
+const SFX_ON=o=>(o.sfx||[]).some(z=>(z.amt??.95)>0);
+function sfxAt(o,lt){let w=0,ds=0,dw=0;for(const z of o.sfx||[]){const a=z.whole?0:z.start,b=z.whole?o.dur:z.start+z.dur;if(lt<a-1e-6||lt>b+1e-6)continue;
+  let e=1;const fi=z.whole?0:Math.max(z.fin||0,a>.002?.012:0),fo=z.whole?0:Math.max(z.fout||0,b<o.dur-.002?.012:0);if(fi>0)e=Math.min(e,(lt-a)/fi);if(fo>0)e=Math.min(e,(b-lt)/fo);
+  e=clamp(e)*(z.amt??.95);w=Math.max(w,e);const q=e*e+1e-9;ds+=q*(z.deep??.55);dw+=q}
+ return {w,deep:dw?ds/dw:.55}}
+function sfxChain(ctx,o,inp,fx,dest,when,lt,rem){if(!SFX_ON(o))return inp.connect(dest);
+ const G=x=>{const g=ctx.createGain();g.gain.value=x;return g},B=(t,q)=>{const f=ctx.createBiquadFilter();f.type=t;f.Q.value=q;return f};
+ const dry=G(1),wet=G(0),snd=G(0),l1=B("lowpass",.6),l2=B("lowpass",1.4),ls=B("lowshelf",1);ls.frequency.value=200;ls.gain.value=4;
+ inp.connect(dry);dry.connect(dest);inp.connect(l1);l1.connect(l2);l2.connect(ls);ls.connect(wet);wet.connect(dest);
+ if(fx&&fx.need){fx.need("bath");wet.connect(snd);snd.connect(fx.cb)}
+ let wob=null;try{const os=ctx.createOscillator();os.frequency.value=.45;wob=G(0);os.connect(wob);wob.connect(l1.frequency);wob.connect(l2.frequency);os.start(when);os.stop(when+rem+.05)}catch(e){}
+ const val=q=>{const v=afxVals({b:0,h:0,w:q.w,deep:q.deep});return [[dry.gain,v.dry],[wet.gain,v.wIn],[snd.gain,q.w*1.1],[l1.frequency,v.f],[l2.frequency,v.f*1.15],...(wob?[[wob.gain,v.wob]]:[])]};
+ /* 変わり目の時刻だけに点を打つ（長い曲でも軽い）。区間が重なる所だけ細かく打つ */
+ const end=lt+rem,ts=new Set([lt,end]),add=t=>{if(t>lt&&t<end)ts.add(t)},Z=o.sfx.filter(z=>!z.whole);
+ for(const z of Z){const a=z.start,b=z.start+z.dur;[a,a+Math.max(z.fin||0,.012),b-Math.max(z.fout||0,.012),b,a+z.dur*(z.fin||0)/Math.max(1e-6,(z.fin||0)+(z.fout||0))].forEach(add)}
+ if(o.sfx.length>1)for(const z of Z)for(let t=Math.max(lt,z.start);t<Math.min(end,z.start+z.dur);t+=.05)if(o.sfx.some(y=>y!==z&&(y.whole||(t>=y.start&&t<=y.start+y.dur))))add(t);
+ const L=[...ts].sort((a,b)=>a-b);
+ for(const [q,x] of val(sfxAt(o,lt+1e-5)))q.setValueAtTime(x,when);
+ for(let i=1;i<L.length;i++){if(L[i]-L[i-1]<1e-4)continue;const a=val(sfxAt(o,L[i-1]+1e-5)),b=val(sfxAt(o,L[i]-1e-5));
+  a.forEach(([q,x],j)=>{if(i>1)q.setValueAtTime(x,when+L[i-1]-lt);if(Math.abs(b[j][1]-x)>1e-5)q.linearRampToValueAtTime(b[j][1],when+L[i]-lt)})}}
+/* 音を切り分けた時、くもる区間も同じ所で切り分ける */
+function splitSfx(a,b,cut){if(!a.sfx)return;const A=[],Bz=[];for(const z of a.sfx){if(z.whole){A.push({...z});Bz.push({...z,id:uid()});continue}const e=z.start+z.dur;
+  if(z.start<cut-.01)A.push({...z,dur:Math.min(e,cut)-z.start,fout:e>cut?0:z.fout});if(e>cut+.01)Bz.push({...z,id:uid(),start:Math.max(z.start,cut)-cut,dur:e-Math.max(z.start,cut),fin:z.start<cut?0:z.fin})}
+ a.sfx=A;b.sfx=Bz}
+function placeSnd(ctx,buf,o,isV,fx,dest,when,lt){let rem=o.dur-lt;if(rem<=.01)return null;
  let off=isV?(o.trimIn||0)+srcAt(o,lt)-(o.aoff||0):(o.trimIn||0)+lt;if(off<0){const r0=isV?speedAt(o,lt/o.dur):1,dl=-off/r0;if(dl>=rem-.01)return null;when+=dl;lt+=dl;rem-=dl;off=0}if(off>=buf.duration-.005)return null;
- const src=ctx.createBufferSource();src.buffer=buf;const g=ctx.createGain();src.connect(g);g.connect(dest);
+ const src=ctx.createBufferSource();src.buffer=buf;const g=ctx.createGain();src.connect(g);if(fx&&o.nofx)dest=fx.out;sfxChain(ctx,o,g,fx,dest,when,lt,rem);
  const v=clamp(o.vol??1,0,isV?3:2);g.gain.setValueAtTime(v*fadeAt(o,lt),when);if(o.fin>0&&lt<o.fin)g.gain.linearRampToValueAtTime(v,when+(o.fin-lt));
  if(o.fout>0){const fs=Math.max(0,o.dur-o.fout-lt);g.gain.setValueAtTime(v*fadeAt(o,lt+fs),when+fs);g.gain.linearRampToValueAtTime(0,when+rem)}
  if(isV){const sp=spd(o);if(sp.curve==="const")src.playbackRate.setValueAtTime(clamp(sp.base,.1,8),when);
@@ -1291,7 +1321,7 @@ function sndList(){return [...P.audio.filter(a=>!audMuted(a)).map(o=>({o,v:false
 function schedAud(){stopAud();ACK=null;if(!USE_WA||!AC||!playing)return;const gen=audGen,T0=T,c0=AC.currentTime+.06;ACK={c0,T0,ctx:AC};const bus=busIn()||AC.destination;
  for(const {o,v} of sndList()){if(o.start+o.dur<=T0)continue;
   const go=buf=>{if(gen!==audGen||!playing)return;if(!buf){if(!v&&AFAIL[o.mid])elPlay(o,gen,T0,c0);return}
-   const when=Math.max(AC.currentTime+.02,c0+(o.start-T0)),tl=T0+(when-c0),lt=Math.max(0,tl-o.start);const src=placeSnd(AC,buf,o,v,bus,when,lt);if(src)AUD.push(src)};
+   const when=Math.max(AC.currentTime+.02,c0+(o.start-T0)),tl=T0+(when-c0),lt=Math.max(0,tl-o.start);const src=placeSnd(AC,buf,o,v,AFX,bus,when,lt);if(src)AUD.push(src)};
   if(ABUF[o.mid])go(ABUF[o.mid]);else getBuf(o.mid).then(go)}}
 /* 最初にどこか触った時点で音の準備を始める（開いてすぐ再生してもズレないように） */
 document.addEventListener("pointerdown",()=>{try{ensureAudio();warmAud()}catch(e){}},{once:true,capture:true});
@@ -1781,7 +1811,7 @@ window.addEventListener("pointermove",e=>{if(!od)return;if(!od.started){if(Math.
  const created=setProp(it,patch);markFast();needDraw=true;if(created){buildTL();updKfBtn()}updMoveVals()});
 window.addEventListener("pointerup",()=>{if(!od)return;const was=od.started;od=null;ovl._k="";if(was){save();buildTL();updKfBtn();if(tool)renderPanel()}needDraw=true});
 window.addEventListener("resize",()=>{ovl._k="";needDraw=true});
-const APPV="v62";
+const APPV="v63";
 async function forceUpdate(){ovShow("最新版を読み込んでいます…");try{await saveNow()}catch(e){}try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}try{const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.update().catch(()=>{})))}catch(e){}location.replace(location.pathname+"?v="+Date.now())}
 setTimeout(()=>{try{const lv=localStorage.getItem("aura_v");if(lv!==APPV){localStorage.setItem("aura_v",APPV);if(lv)toast("AURA "+APPV+" に更新されました")}}catch(e){}},1500);
 let fastUntil=0,fastPend=false;const fastC=document.createElement("canvas"),fastX=fastC.getContext("2d");let PICK=null;document.addEventListener("pointerdown",e=>{if(!PICK)return;const r=cv.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)return;e.preventDefault();e.stopImmediatePropagation();const f=PICK;PICK=null;f(clamp((e.clientX-r.left)/r.width),clamp((e.clientY-r.top)/r.height))},true);
@@ -1801,6 +1831,7 @@ function frame(now){if(fastPend&&now>fastUntil&&!playing){fastPend=false;needDra
  requestAnimationFrame(frame)}
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
 function isSel(k,id){return sel&&sel.k===k&&sel.id===id}
+function sfxMark(o){let c="";for(const z of o.sfx||[]){const a=z.whole?0:clamp(z.start,0,o.dur),b=z.whole?o.dur:clamp(z.start+z.dur,0,o.dur);if(b-a>.01)c+=`<i class="mz" style="left:${a*pxs}px;width:${Math.max(3,(b-a)*pxs)}px">${(b-a)*pxs>34?"くもり":""}</i>`}return c}
 function clipHTML(k,o,cls,label,bg,badge,kfs,extra,inner){const s=isSel(k,o.id);let d="";
  if(s&&kfs)for(const q of kfs)d+=`<i class="kd${Math.abs(q.t-(T-o.start))<KF_EPS?" on":""}${kfs.length>1&&q===kfs[kfs.length-1]?" last":""}" data-kt="${q.t}" style="left:${q.t*pxs}px"></i>`;
  return `<div class="clip ${cls}${s?" sel":""}" data-k="${k}" data-id="${o.id}" style="left:${o.start*pxs}px;width:${Math.max(6,o.dur*pxs)}px;${bg?`background-image:url('${bg}');`:""}${extra||""}">${inner||""}${badge?`<i class="tb">${badge}</i>`:""}<span>${esc(label)}</span>${d}<b class="hl"></b><b class="hr"></b></div>`}
@@ -1814,11 +1845,11 @@ function buildTL(){
   for(const f of P.fx.filter(f=>f.track===tr))c+=clipHTML("fx",f,"fx"+(hid?" hid":""),fxLabel(f),null,null,f.type==="camera"?f.kf:null,null,tgCol(f.tg)?`<i class="gt" style="background:${tgCol(f.tg)}"></i>`:"");
   for(const it of P.items.filter(i=>i.track===tr)){const m=M[it.mid];const lbl=it.type==="text"?it.text:it.type==="shape"?(it.shape==="magic"?"✦ "+(it.mname||"魔法陣"):it.shape==="arrow"?"➤ 矢印":it.shape==="ovl"?"✧ "+((OVL_T.find(x=>x[0]===it.ovk)||[0,"オーバーレイ"])[1]):it.shape==="noise"?"▒ ノイズ":it.shape==="gblock"?"▤ ブロックグリッチ":it.shape==="burst"?"✸ コミックバースト":"■ 図形"):(m?m.name:"");
    const gg=it.grp&&grpOf(it.grp);const badge=[gg?gg.name:"",it.fxs&&it.fxs.length?"✦"+it.fxs.length:"",(it.speed&&(it.speed.curve!=="const"||it.speed.base!==1))?"⚡":"",it.tin.type!=="none"?"入":"",it.tout.type!=="none"?"出":""].filter(Boolean).join(" ");
-   c+=clipHTML("item",it,(it.type==="text"||it.type==="shape"?"tx":"")+(hid?" hid":""),lbl,it.type==="text"?null:m&&m.thumb,badge,it.kf,null,gg?`<i class="gt" style="background:${gg.color}"></i>`:"")}
+   c+=clipHTML("item",it,(it.type==="text"||it.type==="shape"?"tx":"")+(hid?" hid":""),lbl,it.type==="text"?null:m&&m.thumb,badge,it.kf,null,(gg?`<i class="gt" style="background:${gg.color}"></i>`:"")+(it.type==="video"?sfxMark(it):""))}
   for(const it of P.items.filter(i=>i.track===tr&&i.type!=="text"))if(prevOf(it)){const has=it.tin.type!=="none";c+=`<b class="jn${has?" on":""}" data-id="${it.id}" style="left:${it.start*pxs}px">${has?"◆":"⇄"}</b>`}
   h+=`<div class="row"><div class="lab">${empty&&laneCount()>1?`<button class="eye deltr" data-tr="${tr}" title="このレーンを消す">✕</button>`:`<button class="eye${hid?" off":""}" data-tr="${tr}">${hid?ICON.eyeoff:ICON.eye}</button>`}</div>${lane(c)}</div>`}
  h+=`<div class="row addrow"><div class="lab"><button class="eye addtr" title="レーンを追加">＋</button></div>${lane('<span class="addhint">＋でレーン追加・✕で空レーン削除・エフェクトは自分より下のレーンにかかります</span>')}</div>`;
- {const aN=audLanes();for(let ln=0;ln<aN;ln++){let c="";const list=P.audio.filter(a=>(a.lane||0)===ln);for(const a of list){const m=M[a.mid]||{};c+=clipHTML("au",a,"au","♪ "+(m.name||""),m.wave||null,null,null,m.wave?`background-size:${(m.dur||a.dur)*pxs}px 100%;background-position:${-a.trimIn*pxs}px 0;background-repeat:no-repeat;`:"")}
+ {const aN=audLanes();for(let ln=0;ln<aN;ln++){let c="";const list=P.audio.filter(a=>(a.lane||0)===ln);for(const a of list){const m=M[a.mid]||{};c+=clipHTML("au",a,"au","♪ "+(m.name||""),m.wave||null,null,null,m.wave?`background-size:${(m.dur||a.dur)*pxs}px 100%;background-position:${-a.trimIn*pxs}px 0;background-repeat:no-repeat;`:"",sfxMark(a))}
   const mu=(P.amute||[]).includes(ln);h+=`<div class="row arow"><div class="lab">${!list.length&&aN>1?`<button class="eye deltrA" data-ln="${ln}">✕</button>`:`<button class="eye amute${mu?" off":""}" data-ln="${ln}" style="font-size:16px">${mu?"🔇":"♪"}</button>`}</div>${lane(c)}</div>`}
   h+=`<div class="row addrow"><div class="lab"><button class="eye addtrA">＋</button></div>${lane('<span class="addhint">＋で音のレーン追加・♪を押すとそのレーンだけ消音</span>')}</div>`;
   if((P.afx||[]).length){let c="";for(const z of P.afx)c+=`<b class="afxb${afxSel===z.id&&tool==="afx"?" on":""}" data-afx="${z.id}" style="left:${z.start*pxs}px;width:${Math.max(6,z.dur*pxs)}px;--c:${AFX_C[z.type]}">${afxName(z.type)}</b>`;h+=`<div class="row afxrow"><div class="lab" style="font-size:9px;line-height:1.1;text-align:center">音<br>効果</div>${lane(c)}</div>`}}
@@ -1843,7 +1874,7 @@ tl.addEventListener("pointerdown",e=>{mpan=e.pointerType==="mouse"&&e.button===0
  const k=c.dataset.k,id=c.dataset.id,kd=e.target.closest(".kd");
  if(!isSel(k,id)||kd){drag={tapOnly:true,x0:e.clientX,y0:e.clientY,k,id,kd:kd?+kd.dataset.kt:null};return}
  e.preventDefault();const o=objOf(k,id);const mode=e.target.classList.contains("hl")?"l":e.target.classList.contains("hr")?"r":"m";
- drag={k,id,o,mode,x0:e.clientX,y0:e.clientY,s0:o.start,d0:o.dur,ti0:o.trimIn||0,tr0:o.track,ln0:o.lane||0,kf0:o.kf?o.kf.map(q=>q.t):null,moved:false,el:c};try{c.setPointerCapture(e.pointerId)}catch(x){}});
+ drag={k,id,o,mode,x0:e.clientX,y0:e.clientY,s0:o.start,d0:o.dur,ti0:o.trimIn||0,tr0:o.track,ln0:o.lane||0,kf0:o.kf?o.kf.map(q=>q.t):null,sf0:o.sfx?o.sfx.map(z=>z.start):null,moved:false,el:c};try{c.setPointerCapture(e.pointerId)}catch(x){}});
 function snapT(t,self){const th=10/pxs;let best=t,bd=th;const pts=[0,T,...(P.marks||[])];for(const arr of [P.items,P.fx,P.audio])for(const o of arr){if(o===self)continue;pts.push(o.start,o.start+o.dur)}
  for(const p of pts){const d=Math.abs(p-t);if(d<bd){bd=d;best=p}}return best}
 function maxTrackExcept(o){let m=0;for(const a of P.items)if(a!==o)m=Math.max(m,a.track);return m}
@@ -1857,7 +1888,7 @@ window.addEventListener("pointermove",e=>{
   if((drag.k==="item"||drag.k==="fx")&&drag.tr0!=null){const dtr=-Math.round(dy/ROW);o.track=clamp(drag.tr0+dtr,0,Math.max(maxTrackExcept(o)+1,laneCount()-1,drag.tr0));drag.el.style.transform=`translateY(${-(o.track-drag.tr0)*ROW}px)`}}
  else if(drag.mode==="r"){let end=snapT(drag.s0+drag.d0+dx,o);let d=Math.max(.1,end-o.start);if(o.type==="video"||drag.k==="au"){const md=(M[o.mid]||{}).dur||999;d=Math.min(d,(md-(o.trimIn||0))/(o.type==="video"?avgSpeed(o):1))}o.dur=d}
  else{let s=snapT(drag.s0+dx,o);s=Math.max(0,Math.min(s,drag.s0+drag.d0-.1));let delta=s-drag.s0;if(o.type==="video"||drag.k==="au"){delta=Math.max(delta,-drag.ti0);o.trimIn=Math.max(0,drag.ti0+delta*(o.type==="video"?speedAt(o,0):1))}o.start=drag.s0+delta;o.dur=drag.d0-delta;
-  if(drag.kf0)o.kf.forEach((q,i)=>q.t=drag.kf0[i]-delta)}
+  if(drag.kf0)o.kf.forEach((q,i)=>q.t=drag.kf0[i]-delta);if(drag.sf0)o.sfx.forEach((z,i)=>z.start=drag.sf0[i]-delta)}
  drag.el.style.left=o.start*pxs+"px";drag.el.style.width=Math.max(6,o.dur*pxs)+"px";syncMedia();needDraw=true});
 /* タイムラインで指を離した直後、開いたパネルのボタンが勝手に押される（ゴーストクリック）のを防ぐ */
 let ghostUntil=0;document.addEventListener("click",e=>{if(performance.now()<ghostUntil&&e.target.closest&&e.target.closest("#panel,#nav")){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation()}},true);
@@ -1914,10 +1945,10 @@ function renderNav(){const n=$("#nav");n.innerHTML="";const o=selObj();
   if(v)n.append(navBtn("speed","速度",()=>openTool("speed")));
   if(!tx)n.append(navBtn("trans","切り替え",()=>openTool("trans")));
   n.append(navBtn("aura","オーラ",()=>openTool("aura"),it.aura&&it.aura.on&&tool!=="aura"?"on":""),navBtn("color","色",()=>openTool("color")),navBtn("shake","シェイク",()=>addShakeTo(it)),navBtn("squash","ぷるん",()=>addSquashTo(it)),navBtn("grp","グループ",()=>openTool("grp")));
-  if(v)n.append(navBtn("vol","音量",()=>openTool("vol")),navBtn("freeze","フリーズ",()=>freezeFrame(it)));
+  if(v)n.append(navBtn("vol","音の設定",()=>openTool("vol"),SFX_ON(it)&&tool!=="vol"?"on":""),navBtn("freeze","フリーズ",()=>freezeFrame(it)));
   if(it.type==="image"||v)n.append(navBtn("cut","切り抜き",()=>openTool("cut")),navBtn("replace","置き換え",()=>{$("#fReplace").click()}));
   n.append(navBtn("style","スタイル",()=>openTool("style")),navBtn("split","分割",()=>splitAt(it)),navBtn("dup","複製",()=>dupItem(it)),navBtn("del","削除",()=>delSel(),"dng"))}
- else n.append(...(o.type==="camera"?[navBtn("move",o.tg?"動き":"カメラ",()=>openTool("move"))]:[]),navBtn("set","調整",()=>openTool("set")),...(sel.k==="au"?[navBtn("split","分割",()=>splitAudio(o))]:[]),navBtn("dup","複製",()=>dupOther(o)),navBtn("del","削除",()=>delSel(),"dng"))}
+ else n.append(...(o.type==="camera"?[navBtn("move",o.tg?"動き":"カメラ",()=>openTool("move"))]:[]),navBtn("set","調整",()=>openTool("set")),...(sel.k==="au"?[navBtn("vol","音の設定",()=>openTool("vol"),SFX_ON(o)&&tool!=="vol"?"on":""),navBtn("split","分割",()=>splitAudio(o))]:[]),navBtn("dup","複製",()=>dupOther(o)),navBtn("del","削除",()=>delSel(),"dng"))}
 function changed(tlToo){needDraw=true;if(tlToo)buildTL();syncMedia();updKfBtn();save()}
 function slider(label,min,max,step,get,set,f=v=>v,tlToo=false){const vv=h("span",{class:"v"},f(get()));
  const r=h("input",{type:"range",min,max,step,value:get()});r.oninput=()=>{beginEdit();const tl2=set(+r.value);vv.textContent=f(+r.value);changed(tlToo||tl2===true)};
@@ -1928,7 +1959,7 @@ const sec1=v=>v.toFixed(2)+"秒",pct=v=>Math.round(v*100)+"%";
 let moveRows=[];
 function updMoveVals(){for(const r of moveRows)r._sync()}
 function renderPanel(){if(tool!=="grp"&&grpPick){grpPick=null;document.body.classList.remove("picking")}const pn=$("#panel");if(!pn._fx){pn._fx=1;const ap=pn.append.bind(pn);pn.append=(...k)=>ap(...k.filter(x=>x!=null&&x!==false))}const top=pn.scrollTop;pn.innerHTML="";moveRows=[];if(!tool)return;
- const o=selObj();const titles={move:"移動・変形",speed:"速度（ベロシティ）",trans:"切り替え",color:"色",vol:"音量",text:"文字",fx:"エフェクトを追加",set:"調整",ratio:"画面の比率",mask:"マスク",comp:"合成・光・ブレ",style:"スタイルのコピー",beat:"ビート・マーク",bg:"背景",proj:"プロジェクト",shape:"図形",lib:"素材ライブラリ",aura:"オーラ",audio:"音を追加",afx:"音エフェクト（響き・水の中）",conf:"設定",grp:"グループ",cut:"切り抜き・背景うめ"};
+ const o=selObj();const titles={move:"移動・変形",speed:"速度（ベロシティ）",trans:"切り替え",color:"色",vol:"音の設定",text:"文字",fx:"エフェクトを追加",set:"調整",ratio:"画面の比率",mask:"マスク",comp:"合成・光・ブレ",style:"スタイルのコピー",beat:"ビート・マーク",bg:"背景",proj:"プロジェクト",shape:"図形",lib:"素材ライブラリ",aura:"オーラ",audio:"音を追加",afx:"音エフェクト（響き・水の中）",conf:"設定",grp:"グループ",cut:"切り抜き・背景うめ"};
  pn.append(h("div",{class:"pt"},h("b",null,tool==="shape"&&o&&o.shape==="arrow"?"矢印（色・質感・枠・速さ）":tool==="shape"&&o&&o.shape==="noise"?"ノイズ":tool==="shape"&&o&&o.shape==="gblock"?"ブロックグリッチ":titles[tool]||""),h("button",{onclick:()=>openTool(tool)},"×")));
  const f={move:pMove,speed:pSpeed,trans:pTrans,color:pColor,vol:pVol,text:pText,fx:pFxAdd,set:pSet,ratio:pRatio,mask:pMask,comp:pComp,style:pStyle,beat:pBeat,bg:pBg,proj:pProj,shape:pShape,lib:pLib,aura:pAura,audio:pAud,afx:pAfx,conf:pConf,grp:pGroup,cut:pCut}[tool];if(f)f(pn,o);if((tool==="style"||tool==="shape")&&o&&o.type&&o.type!=="text"&&sel&&sel.k==="item")pBlink(pn,o);pn.scrollTop=top}
 function gotoT(t){if(playing)pause();T=clamp(t,0,duration());syncMedia();needDraw=true;setScroll();updKfBtn();buildTL();renderPanel()}
@@ -2318,7 +2349,27 @@ function pColor(pn,it){if(!it)return;const c=it.color,g=q=>val(it,clamp(localT(i
   slider("くっきり（シャープ）",0,1.5,.01,()=>it.sharp||0,v=>{it.sharp=v},pct),sec("プリセット"),chips(CPRE.map(([n])=>[n,n]),null,n=>{snap();const pr=CPRE.find(x=>x[0]===n)[1];Object.assign(c,{c:pr.c,s:pr.s,h:pr.h,sep:pr.sep,inv:pr.inv});setProp(it,{cb:pr.b,cbl:pr.bl});changed(true);renderPanel()}),
   sec("細かく（明るさ・ぼかしは◇で動かせます）"),slider("明るさ",0,2,.01,()=>g("cb"),v=>S("cb",v),pct),slider("コントラスト",0,3,.01,()=>c.c,v=>{c.c=v},pct),slider("鮮やかさ",0,3,.01,()=>c.s,v=>{c.s=v},pct),
   slider("色相",-180,180,1,()=>c.h,v=>{c.h=v},v=>v+"°"),slider("セピア",0,1,.01,()=>c.sep,v=>{c.sep=v},pct),slider("ぼかし",0,20,.1,()=>g("cbl"),v=>S("cbl",v),v=>v.toFixed(1)),slider("反転",0,1,.01,()=>c.inv,v=>{c.inv=v},pct))}
-function pVol(pn,it){if(!it)return;const md=(M[it.mid]||{}).dur||1;pn.append(slider("元の音量",0,3,.01,()=>it.vol??1,v=>{it.vol=v},pct),slider("音と絵のずれ直し",-.5,.5,.005,()=>it.aoff||0,v=>{it.aoff=Math.abs(v)<.003?0:v},v=>v?(v>0?"音を遅らせる ":"音を早める ")+Math.round(Math.abs(v)*1000)+"ms":"なし"),h("div",{class:"btns"},h("button",{class:"btn",onclick:()=>autoLoud(it)},"音の大きさを自動でそろえる")),h("p",{class:"note",style:"margin:0"},"100%より上げると大きくなります（上げすぎると音が割れることがあります）"),slider("使い始め",0,Math.max(0,md-.1),.01,()=>it.trimIn,v=>{it.trimIn=v;fitVideo(it);return true},sec1))}
+let sndRe=0;function reSnd(){clearTimeout(sndRe);sndRe=setTimeout(()=>{if(playing&&!PREP&&!exporting)schedAud()},140)}
+const MUF=[["軽く",{amt:.8,deep:.25}],["水の中",{amt:.95,deep:.55}],["深く潜る",{amt:1,deep:.85}]];
+/* 音ごとの「くもらせる」設定。時間はタイムラインの秒で見せて、中ではクリップの頭からの秒で持つ */
+function pMuf(pn,o){const re=()=>{changed(true);reSnd();renderNav();renderPanel()},lim=()=>o.start+o.dur,ab=v=>v.toFixed(2)+"秒";
+ const add=z=>{snap();o.sfx=o.sfx||[];const n={id:uid(),start:0,dur:o.dur,amt:.95,deep:.55,fin:.15,fout:.25,...z};o.sfx.push(n);FOLD["muf"+o.id+n.id]=true;re()};
+ pn.append(sec("この音だけくもらせる（水の中から聞こえる感じ）"),h("p",{class:"note",style:"margin-top:0"},`ほかの音は普通のまま。この音は ${ab(o.start)}〜${ab(lim())} にあります。`),
+  h("div",{class:"btns"},h("button",{class:"btn pri",onclick:()=>{const l=inClip(o)&&T<lim()-.1?T-o.start:0;add({start:l,dur:Math.max(.1,Math.min(2,o.dur-l))})}},"＋ 時間を決めてくもらせる"),h("button",{class:"btn",onclick:()=>{if((o.sfx||[]).some(z=>z.whole))return toast("もう全部くもらせてあります");add({whole:true})}},"＋ 最初から最後まで")));
+ for(const z of [...(o.sfx||[])].sort((a,b)=>(a.whole?-1:a.start)-(b.whole?-1:b.start))){const key="muf"+o.id+z.id,S=()=>o.start+clamp(z.start,0,o.dur),E=()=>o.start+clamp(z.start+z.dur,0,o.dur);
+  const setS=v=>{const e=E();z.start=clamp(v,o.start,e-.05)-o.start;z.dur=e-o.start-z.start;reSnd();return true},setE=v=>{const a=S();z.start=a-o.start;z.dur=clamp(v,a+.05,lim())-a;reSnd();return true};
+  const cur=(MUF.find(([,m])=>Math.abs((z.amt??.95)-m.amt)<.005&&Math.abs((z.deep??.55)-m.deep)<.005)||[""])[0];
+  const f=fold(key,z.whole?"最初から最後まで":ab(S())+" 〜 "+ab(E()),cur||"カスタム",
+   ...(z.whole?[]:[slider("何秒から",o.start,lim(),.01,S,setS,ab),slider("何秒まで",o.start,lim(),.01,E,setE,ab),
+    h("div",{class:"btns"},h("button",{class:"btn",onclick:()=>{if(T>=E()-.05||T<o.start)return toast("再生位置を、終わりより前に合わせてね");snap();setS(T);re()}},"今の位置から"),h("button",{class:"btn",onclick:()=>{if(T<=S()+.05||T>lim())return toast("再生位置を、始まりより後に合わせてね");snap();setE(T);re()}},"今の位置まで"))]),
+   chips(MUF.map(([n])=>[n,n]),cur,n=>{snap();Object.assign(z,MUF.find(x=>x[0]===n)[1]);re()}),
+   slider("くもりの強さ",0,1,.01,()=>z.amt??.95,v=>{z.amt=v;reSnd()},pct),slider("こもり具合",0,1,.01,()=>z.deep??.55,v=>{z.deep=v;reSnd()},v=>v<.35?"浅い":v>.7?"深い":"ふつう"),
+   ...(z.whole?[]:[slider("じわっと入る",0,2,.01,()=>z.fin||0,v=>{z.fin=v;reSnd()},sec1),slider("じわっと抜ける",0,2,.01,()=>z.fout||0,v=>{z.fout=v;reSnd()},sec1)]),
+   h("div",{class:"btns"},h("button",{class:"btn pri",onclick:()=>z.whole?playRange(o.start,Math.min(lim(),o.start+5)):playRange(Math.max(0,S()-.8),Math.min(duration(),E()+.8))},"▶ 試す"),h("button",{class:"btn dng",onclick:()=>{snap();o.sfx=o.sfx.filter(x=>x!==z);re()}},"消す")));
+  f.style.borderLeft="3px solid #2fd0c0";pn.append(f)}
+ pn.append(h("div",{class:"btns"},h("button",{class:"btn"+(o.nofx?" pri":""),onclick:()=>{snap();o.nofx=!o.nofx;re();toast(o.nofx?"この音には、全体の音エフェクトがかかりません":"全体の音エフェクトもかかるようにしました")}},(o.nofx?"✓ ":"")+"全体の音エフェクトをこの音にかけない")))}
+function pVol(pn,it){if(!it)return;if(sel&&sel.k==="au"){pn.append(slider("音量",0,3,.01,()=>it.vol??1,v=>{it.vol=v;reSnd()},pct));pMuf(pn,it);return}
+ const md=(M[it.mid]||{}).dur||1;pn.append(slider("元の音量",0,3,.01,()=>it.vol??1,v=>{it.vol=v},pct));pMuf(pn,it);pn.append(sec("音の調整"),slider("音と絵のずれ直し",-.5,.5,.005,()=>it.aoff||0,v=>{it.aoff=Math.abs(v)<.003?0:v},v=>v?(v>0?"音を遅らせる ":"音を早める ")+Math.round(Math.abs(v)*1000)+"ms":"なし"),h("div",{class:"btns"},h("button",{class:"btn",onclick:()=>autoLoud(it)},"音の大きさを自動でそろえる")),h("p",{class:"note",style:"margin:0"},"100%より上げると大きくなります（上げすぎると音が割れることがあります）"),slider("使い始め",0,Math.max(0,md-.1),.01,()=>it.trimIn,v=>{it.trimIn=v;fitVideo(it);return true},sec1))}
 function pText(pn,it){if(!it||it.type!=="text")return;const ta=h("textarea",{class:"txtin",rows:"2"});ta.value=it.text;ta.oninput=()=>{beginEdit();it.text=ta.value;changed(true)};
  const LG=it.logo&&it.logo.on;if(LG){pn.append(ta,slider("大きさ",.02,.5,.005,()=>it.size,v=>{it.size=v},pct));pLogo(pn,it)}
  pn.append(LG?sec("ふつうの文字の設定"):ta,LG?null:slider("大きさ",.02,.3,.005,()=>it.size,v=>{it.size=v},pct),h("div",{class:"btns"},colorIn("文字",it.fill,v=>it.fill=v),colorIn("縁",it.stroke,v=>it.stroke=v)),slider("縁取り",0,1,.05,()=>it.sw,v=>{it.sw=v},pct),
@@ -3364,13 +3415,14 @@ function delSel(){const o=selObj();if(!o)return;snap();
  else if(sel.k==="fx")P.fx=P.fx.filter(i=>i!==o);else P.audio=P.audio.filter(i=>i!==o);pruneEls();sel=null;tool=null;setBodyPanel();refresh(true)}
 function splitCore(it){const c=JSON.parse(JSON.stringify(it));c.id=uid();const cut=T-it.start,mid=pick(val(it,cut));
  c.start=T;c.dur=it.dur-cut;c.trimIn=(it.trimIn||0)+(it.type==="video"?srcAt(it,cut):cut);c.tin={type:"none",dur:.35};
+ splitSfx(it,c,cut);
  if(it.speed&&it.speed.curve!=="const"){const sp=it.speed,mu=sp.u0+(sp.u1-sp.u0)*(cut/it.dur);c.speed={...sp,u0:mu};it.speed={...sp,u1:mu}}
  if(it.kf.length){const seg=[...it.kf].reverse().find(q=>q.t<cut);c.kf=[{t:0,...mid,ease:seg?seg.ease:"inout",...(seg&&seg.bz?{bz:seg.bz}:{})},...it.kf.filter(q=>q.t>cut+KF_EPS).map(q=>({...q,t:q.t-cut}))];
   it.kf=[...it.kf.filter(q=>q.t<cut-KF_EPS),{t:cut,...mid,ease:"linear"}];c.base={...mid}}
  if(it.type==="text"&&c.tanim)c.tanim={...c.tanim,type:"none"};
  it.dur=cut;it.tout={type:"none",dur:.3};P.items.push(c);return c}
 function splitAt(it){if(!(T>it.start+.05&&T<it.start+it.dur-.05)){toast("再生位置をクリップの上に合わせてね");return}snap();const c=splitCore(it);refresh(false);select("item",c.id)}
-function splitAudio(a){if(!(T>a.start+.05&&T<a.start+a.dur-.05)){toast("再生位置を音の上に合わせてね");return}snap();const c={...a,id:uid()},cut=T-a.start;c.start=T;c.dur=a.dur-cut;c.trimIn=a.trimIn+cut;a.dur=cut;P.audio.push(c);refresh(false);select("au",c.id)}
+function splitAudio(a){if(!(T>a.start+.05&&T<a.start+a.dur-.05)){toast("再生位置を音の上に合わせてね");return}snap();const c={...a,id:uid()},cut=T-a.start;c.start=T;c.dur=a.dur-cut;c.trimIn=a.trimIn+cut;splitSfx(a,c,cut);a.dur=cut;P.audio.push(c);refresh(false);select("au",c.id)}
 function pProj(pn){pn.append(h("div",{class:"note",style:"margin:4px 0 8px;display:flex;align-items:center;gap:8px"},h("span",null,CLOUD.on?"☁":"📱"),h("span",{id:"cloudSt"},CLOUD.on?(CLOUD.st||"ネットに保存済み"):"ネット保存：つながっていません（この端末だけに保存）"),CLOUD.on?h("button",{class:"btn",style:"padding:4px 10px;margin-left:auto",onclick:()=>{cState("ネットと同期中…");cloudSync(false).then(()=>cState("ネットに保存済み")).catch(()=>cState("同期に失敗しました"))}},"今すぐ同期"):null),h("div",{class:"btns"},h("button",{class:"btn pri",onclick:()=>newProjectEntry()},"＋ 新しいプロジェクト"),h("button",{class:"btn",onclick:showBackups},"自動保存から戻す")),h("div",{class:"btns"},h("button",{class:"btn",onclick:()=>exportBackup()},"書き出す・送る"),h("button",{class:"btn",onclick:()=>$("#fBk").click()},"読み込む")),h("p",{class:"note",style:"margin-top:0"},"「書き出す・送る」→「今のプロジェクトだけ」でPCに送って、PCのAURAに .aura をドロップすれば続きができます。"));
  for(const p of projects){const cur=p.id===curId,d=new Date(p.updated||Date.now());
   pn.append(h("div",{style:"display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:8px 0"},
@@ -3623,7 +3675,7 @@ async function prepFrame(t){const need=[];for(const k in OVR)delete OVR[k];
 async function mixAudio(dur){const srcs=[...P.audio.filter(a=>!audMuted(a)).map(a=>({o:a,v:false})),...P.items.filter(vidSnd).map(i=>({o:i,v:true}))];if(!srcs.length)return null;
  const oc=new OfflineAudioContext(2,Math.ceil(dur*48000),48000),dec=new (window.AudioContext||window.webkitAudioContext)(),cache={};let any=false;const AG=afxOffline(oc,dur);
  for(const {o,v} of srcs){try{let bf=cache[o.mid]||ABUF[o.mid];if(v&&!(o.mid in AOFF)){const blob=await DB.get("media",o.mid);if(blob)await readAoff(o.mid,blob)}if(!bf){const blob=await DB.get("media",o.mid);if(!blob)continue;bf=await dec.decodeAudioData(await blob.arrayBuffer());cache[o.mid]=bf}
-   if(placeSnd(oc,bf,o,v,AG.inp,o.start,0))any=true}catch(e){}}
+   if(placeSnd(oc,bf,o,v,AG,AG.inp,o.start,0))any=true}catch(e){}}
  try{dec.close()}catch(e){}return any?await oc.startRendering():null}
 /* 音の圧縮(AAC)は最初に「助走」の無音を足すので、書き出すと音が少し遅れる。
    短い「カチッ」を一度だけ圧縮→戻して、何サンプル遅れるか測り、そのぶん音を前にずらす */
