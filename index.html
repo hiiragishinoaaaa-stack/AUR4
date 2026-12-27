@@ -1561,7 +1561,7 @@ function drawItemRaw(it,t,X,W,H,ex){
    const AFm=isAF(it.font),lines=txt.split("\n"),mw=Math.max(1,...lines.map(l=>AFm?afMeasure(l,fs,it):D.measureText(l).width)),ax=it.align==="left"?-mw/2:it.align==="right"?mw/2:0;
    paint=(ox,oy,k2)=>{D.save();D.translate(ox,oy);D.scale(k2,k2);
     if(it.tbg&&it.tbg.on&&txt){const pd=fs*.35,hh2=lines.length*fs*1.15;D.save();D.globalAlpha*=it.tbg.a;D.fillStyle=it.tbg.color;const rx=-mw/2-pd,ry=-hh2/2-pd*.6,rw=mw+pd*2,rh=hh2+pd*1.2;D.beginPath();if(D.roundRect)D.roundRect(rx,ry,rw,rh,fs*.25);else D.rect(rx,ry,rw,rh);D.fill();D.restore()}
-    const LGp=logoPre(it,local);it._glint=logoGlint(it,local);if(LGp.dy)D.translate(0,LGp.dy*fs);if(LGp.a>0){D.save();D.globalAlpha*=LGp.a;if(LGp.k!==1)D.scale(LGp.k,LGp.k);
+    const LGp=logoPre(it,local);it._glint=logoGlint(it,local);if(LGp.dy)D.translate(0,LGp.dy*fs);if(LGp.a>0){D.save();D.globalAlpha*=LGp.a;if(LGp.k!==1)D.scale(LGp.k,LGp.k);it._lgk=LGp.k>.05?LGp.k:1;
     lines.forEach((ln,i)=>{const yy=(i-(lines.length-1)/2)*fs*1.15;if(AFm){afDrawLine(D,ln,ax,yy,fs,it,local);return}if(it.sw>0){D.lineWidth=it.sw*fs*.12;D.lineJoin="round";D.strokeStyle=it.stroke||"#000";D.strokeText(ln,ax,yy)}{const lw=D.measureText(ln).width,al=it.align||"center",bx0=al==="left"?ax:al==="right"?ax-lw:ax-lw/2,tf=it.tfx&&it.tfx.t&&it.tfx.t!=="none"?tfxFill(D,it,local,D.getTransform(),{x0:bx0,x1:bx0+lw,y0:yy-fs*.5,y1:yy+fs*.5},X.canvas):null;D.fillStyle=tf||it.fill||"#fff";D.fillText(ln,ax,yy);if(tfxRim(it)){D.save();D.lineWidth=Math.max(1,fs*.022);D.strokeStyle="rgba(255,255,255,.92)";D.lineJoin="round";D.strokeText(ln,ax,yy);D.restore()}}});D.restore()}if(it.logo&&it.logo.on)logoPost(D,it,local,mw,fs,lines.length);D.restore()}}
   else if(it.type==="shape"){S=vv.s*st.sc;D.scale(S,S);const w=it.sw_*W,hh2=it.sh_*H;
    paint=(ox,oy,k2)=>{D.save();D.translate(ox,oy);D.scale(k2,k2);let fl=it.fill;if(it.grad){const g=D.createLinearGradient(0,-hh2/2,0,hh2/2);g.addColorStop(0,it.fill);g.addColorStop(1,it.fill2);fl=g}D.fillStyle=fl;D.beginPath();
@@ -1886,7 +1886,7 @@ window.addEventListener("pointermove",e=>{if(!od)return;if(!od.started){if(Math.
  const created=setProp(it,patch);markFast();needDraw=true;if(created){buildTL();updKfBtn()}updMoveVals()});
 window.addEventListener("pointerup",()=>{if(!od)return;const was=od.started;od=null;ovl._k="";if(was){save();buildTL();updKfBtn();if(tool)renderPanel()}needDraw=true});
 window.addEventListener("resize",()=>{ovl._k="";needDraw=true});
-const APPV="v65";
+const APPV="v66";
 async function forceUpdate(){ovShow("最新版を読み込んでいます…");try{await saveNow()}catch(e){}try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}try{const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.update().catch(()=>{})))}catch(e){}location.replace(location.pathname+"?v="+Date.now())}
 setTimeout(()=>{try{const lv=localStorage.getItem("aura_v");if(lv!==APPV){localStorage.setItem("aura_v",APPV);if(lv)toast("AURA "+APPV+" に更新されました")}}catch(e){}},1500);
 let fastUntil=0,fastPend=false;const fastC=document.createElement("canvas"),fastX=fastC.getContext("2d");let PICK=null;document.addEventListener("pointerdown",e=>{if(!PICK)return;const r=cv.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)return;e.preventDefault();e.stopImmediatePropagation();const f=PICK;PICK=null;f(clamp((e.clientX-r.left)/r.width),clamp((e.clientY-r.top)/r.height))},true);
@@ -2922,10 +2922,26 @@ function afPaths(L,a,ox,oy){if(a.nib)return nibBuild(L,a,ox,oy);const u=L.u,wd=a
   out.push(P2)}}return out}
 const AFC={};function afCv(k,w,h){let c=AFC[k];if(!c){c=AFC[k]=document.createElement("canvas");AFC[k+"x"]=c.getContext("2d")}if(c.width!==w)c.width=w;if(c.height!==h)c.height=h;const x=AFC[k+"x"];x.setTransform(1,0,0,1,0,0);x.globalCompositeOperation="source-over";x.globalAlpha=1;x.filter="none";x.setLineDash([]);x.clearRect(0,0,w,h);return x}
 /* 1行を描く。ax/yyは今までのfillTextと同じ基準（yyは文字の高さの真ん中） */
-function afDrawLine(D,str,ax,yy,fs,it,lt){const a={...AF_DEF,...(it.af||{})},L=afLayout(str,a,fs,it.ls);if(!L.gl.length)return;const u=L.u,capH=L.capH,wpx=(a.w||1.8)*u;
+/* 描いた絵を覚えておいて使い回す（光のぼかしやふちを毎コマ描き直すと、とても重いため）
+   覚えた絵より大きく見せる時・小さくしすぎた時だけ描き直す */
+const BMP=new Map();
+function bmpGet(key,need){const e=BMP.get(key);if(!e)return null;const q=e.res/need;if(q>=.985&&q<=2.7){BMP.delete(key);BMP.set(key,e);return e}return null}
+function bmpPut(key,e){BMP.delete(key);BMP.set(key,e);let px=0;for(const v of BMP.values())px+=v.px;for(const [k,v] of BMP){if(BMP.size<=1||(px<=16e6&&BMP.size<=40))break;if(v===e)continue;px-=v.px;BMP.delete(k)}return e}
+const bmpCv=(w,h)=>{const c=document.createElement("canvas");c.width=Math.max(1,w);c.height=Math.max(1,h);return c};
+/* 大きさが変わり続けている間は、少し大きめに描いておいて描き直しを減らす */
+const bmpRes=(key,k)=>BMP.has(key)?k*1.3:k;
+function afDrawLine(D,str,ax,yy,fs,it,lt){const a={...AF_DEF,...(it.af||{})},tf0=D.getTransform(),k0=clamp(Math.hypot(tf0.a,tf0.b)/(it._lgk||1),.25,3),gl=it._glint!=null&&it._glint>-.25&&it._glint<1.25;
+ const tfx=it.tfx&&it.tfx.t&&it.tfx.t!=="none",fb=/[^\x20-\x7e]/.test(str)&&document.fonts&&document.fonts.status!=="loaded";
+ if(tfx||fb)return afDrawLine0(D,str,ax,yy,fs,it,lt,a,k0,gl,null);
+ const key="t"+str+"|"+JSON.stringify([it.af,it.sw,it.stroke,it.fill,it.ls]);let e=bmpGet(key,k0*fs);
+ if(!e){e=afDrawLine0(null,str,0,0,fs,it,lt,a,Math.min(3,bmpRes(key,k0)),false,"base");if(!e)return;e.fs=fs;e.px=e.OW*e.OH*2;e.res=Math.max(e.kk,k0>e.kk?k0:0)*fs;bmpPut(key,e)}
+ const z=fs/e.fs;let src=e.fin;
+ if(gl||a.glitch>0||a.pixel>0){const o=afCv("o",e.OW,e.OH);if(gl){o.drawImage(e.base,0,0);e.glint(it._glint);e.rest()}else o.drawImage(e.fin,0,0);e.anim(lt);src=AFC.o}
+ const w=e.L.width*z,al=it.align||"center",x0=al==="left"?ax:al==="right"?ax-w:ax-w/2;D.drawImage(src,0,0,e.OW,e.OH,x0-e.pad*z,yy-e.L.capH*z/2-e.pad*z,e.OW/e.kk*z,e.OH/e.kk*z)}
+function afDrawLine0(D,str,ax,yy,fs,it,lt,a,k,gl,mode){const L=afLayout(str,a,fs,it.ls);if(!L.gl.length)return null;const u=L.u,capH=L.capH,wpx=(a.w||1.8)*u;
  const ol1=(it.sw||0)*capH*.15,ol2=(a.ol2||0)*capH*.15,glR=(.05+(a.glowS??.4)*.5)*capH,ext=(a.ext||0)*capH*.4,shx=(a.sh?a.shX:0)*capH,shy=(a.sh?a.shY:0)*capH,rgb=(a.rgb||0)*capH*.12;
  const pad=wpx/2+ol1+ol2+(a.glow?glR*1.6:0)+ext+Math.max(Math.abs(shx),Math.abs(shy))+rgb+(a.glitch||0)*capH*.3+u*2;
- const tf=D.getTransform(),k=clamp(Math.hypot(tf.a,tf.b),.25,3);const xb=L.nib?capH*.45:0;let OW=Math.ceil((L.width+pad*2)*k),OH=Math.ceil((capH+u*2+xb+pad*2)*k);const lim=4.5e6;let kk=k;if(OW*OH>lim){kk=k*Math.sqrt(lim/(OW*OH));OW=Math.ceil((L.width+pad*2)*kk);OH=Math.ceil((capH+u*2+xb+pad*2)*kk)}
+ const xb=L.nib?capH*.45:0;let OW=Math.ceil((L.width+pad*2)*k),OH=Math.ceil((capH+u*2+xb+pad*2)*k);const lim=4.5e6;let kk=k;if(OW*OH>lim){kk=k*Math.sqrt(lim/(OW*OH));OW=Math.ceil((L.width+pad*2)*kk);OH=Math.ceil((capH+u*2+xb+pad*2)*kk)}
  const al0=it.align||"center",xs0=al0==="left"?ax:al0==="right"?ax-L.width:ax-L.width/2;const o=afCv("o",OW,OH);o.setTransform(kk,0,0,kk,0,0);const paths=afPaths(L,a,pad,pad);const fbs=L.gl.filter(q=>q.fb),fbF=afFb(fs);
  o.lineJoin=a.corner==="round"||a.cap==="round"?"round":"miter";o.miterLimit=2.6;o.lineCap=a.dots?"round":(a.cap||"butt");
  const sil=(e,style,dx=0,dy=0,c=o)=>{c.save();c.translate(dx,dy);c.strokeStyle=c.fillStyle=style;if(paths.nib){c.lineJoin="miter";c.miterLimit=3;c.lineWidth=Math.max(0,2*e)+.9/kk;for(const p of paths){c.stroke(p);c.fill(p)}}else{c.lineWidth=wpx+2*e;if(a.dots){c.setLineDash([.01,(wpx+2*e)*1.55])}for(const p of paths)c.stroke(p);c.setLineDash([])}
@@ -2944,20 +2960,28 @@ function afDrawLine(D,str,ax,yy,fs,it,lt){const a={...AF_DEF,...(it.af||{})},L=a
  if((a.rim||0)>0||(a.bev||0)>0){const t=afCv("rb",OW,OH),d=Math.max(1.2,capH*.035);t.setTransform(kk,0,0,kk,0,0);
   if(a.bev>0){t.clearRect(0,0,OW,OH);sil(0,"#000",0,0,t);t.globalCompositeOperation="destination-out";sil(0,"#000",-d,-d*1.1,t);t.globalCompositeOperation="source-over";o.save();o.setTransform(1,0,0,1,0,0);o.globalAlpha=clamp(a.bev)*.65;o.globalCompositeOperation="source-atop";o.drawImage(AFC.rb,0,0);o.restore()}
   if(a.rim>0){t.setTransform(kk,0,0,kk,0,0);t.globalCompositeOperation="source-over";t.clearRect(0,0,OW,OH);sil(0,a.rimC||"#ffffff",0,0,t);t.globalCompositeOperation="destination-out";sil(0,"#000",d*.6,d*.8,t);t.globalCompositeOperation="source-over";o.save();o.setTransform(1,0,0,1,0,0);o.globalAlpha=clamp(a.rim);o.globalCompositeOperation="source-atop";o.drawImage(AFC.rb,0,0);o.restore()}}
- if(it._glint!=null&&it._glint>-.25&&it._glint<1.25){const gx=pad-capH+(L.width+capH*2)*it._glint,gw=capH*.32,gg=o.createLinearGradient(gx-gw,0,gx+gw,0);gg.addColorStop(0,"rgba(255,255,255,0)");gg.addColorStop(.5,"rgba(255,255,255,.85)");gg.addColorStop(1,"rgba(255,255,255,0)");
-  o.save();o.globalCompositeOperation="source-atop";o.translate(gx,pad+capH/2);o.transform(1,0,-.45,1,0,0);o.translate(-gx,-(pad+capH/2));o.fillStyle=gg;o.fillRect(gx-gw*3,0,gw*6,OH/kk);o.restore()}
+ const glint=g0=>{o.setTransform(kk,0,0,kk,0,0);const gx=pad-capH+(L.width+capH*2)*g0,gw=capH*.32,gg=o.createLinearGradient(gx-gw,0,gx+gw,0);gg.addColorStop(0,"rgba(255,255,255,0)");gg.addColorStop(.5,"rgba(255,255,255,.85)");gg.addColorStop(1,"rgba(255,255,255,0)");
+  o.save();o.globalCompositeOperation="source-atop";o.translate(gx,pad+capH/2);o.transform(1,0,-.45,1,0,0);o.translate(-gx,-(pad+capH/2));o.fillStyle=gg;o.fillRect(gx-gw*3,0,gw*6,OH/kk);o.restore()};
+ const cH=capH*kk,top=pad*kk;
+ const rest=()=>{o.setTransform(kk,0,0,kk,0,0);o.lineJoin=a.corner==="round"||a.cap==="round"?"round":"miter";o.miterLimit=2.6;o.lineCap=a.dots?"round":(a.cap||"butt");
  if(a.shine>0){o.save();o.globalCompositeOperation="source-atop";o.globalAlpha=clamp(a.shine)*.45;o.fillStyle="#fff";o.fillRect(0,pad-u*2,L.width+pad*2,capH*.42+u*2);o.restore()}
  if(a.hollow){o.save();o.globalCompositeOperation="destination-out";o.lineWidth=Math.max(.5,wpx*.5);for(const p of (paths.skel||paths))o.stroke(p);o.restore()}
  if(a.inl>0){o.save();o.strokeStyle=a.inlC||"#000";o.lineWidth=Math.max(.5,wpx*clamp(a.inl,.05,.8));if(a.dots&&!paths.nib)o.setLineDash([.01,wpx*1.55]);for(const p of (paths.skel||paths))o.stroke(p);o.restore()}
  o.setTransform(1,0,0,1,0,0);
- const cH=capH*kk,top=pad*kk;
  if(a.cut==="split"){o.globalCompositeOperation="destination-out";o.fillRect(0,top+cH*.52,OW,Math.max(1,cH*.075));o.globalCompositeOperation="source-over"}
  else if(a.cut==="scan"){o.globalCompositeOperation="destination-out";const st=cH*.13;for(let y=top+st*.6;y<top+cH;y+=st)o.fillRect(0,y,OW,Math.max(1,cH*.035));o.globalCompositeOperation="source-over"}
- else if(a.cut==="slash"){o.globalCompositeOperation="destination-out";o.save();o.translate(OW/2,OH/2);o.rotate(-.9);const st=cH*.55;for(let x=-OW;x<OW;x+=st)o.fillRect(x,-OW,Math.max(1,cH*.05),OW*2);o.restore();o.globalCompositeOperation="source-over"}
- if(a.glitch>0){const r=mulberry(Math.floor((lt||0)*12)*31+7),q=afCv("g",OW,OH);q.drawImage(AFC.o,0,0);o.clearRect(0,0,OW,OH);let y=0;while(y<OH){const hh=Math.max(2,(.04+r()*.18)*cH),sh=r()<.35*a.glitch*1.6?(r()-.5)*cH*.5*a.glitch:0;o.drawImage(AFC.g,0,y,OW,hh,sh,y,OW,hh);y+=hh}}
- if(a.pixel>0){const ps=Math.max(1,cH*.03+cH*.09*a.pixel),sw=Math.max(1,Math.round(OW/ps)),sh=Math.max(1,Math.round(OH/ps)),q=afCv("p",sw,sh);q.imageSmoothingEnabled=true;q.drawImage(AFC.o,0,0,sw,sh);o.clearRect(0,0,OW,OH);o.imageSmoothingEnabled=false;o.drawImage(AFC.p,0,0,OW,OH);o.imageSmoothingEnabled=true}
+ else if(a.cut==="slash"){o.globalCompositeOperation="destination-out";o.save();o.translate(OW/2,OH/2);o.rotate(-.9);const st=cH*.55;for(let x=-OW;x<OW;x+=st)o.fillRect(x,-OW,Math.max(1,cH*.05),OW*2);o.restore();o.globalCompositeOperation="source-over"}};
+ const anim=lt=>{o.setTransform(1,0,0,1,0,0);if(a.glitch>0){const r=mulberry(Math.floor((lt||0)*12)*31+7),q=afCv("g",OW,OH);q.drawImage(AFC.o,0,0);o.clearRect(0,0,OW,OH);let y=0;while(y<OH){const hh=Math.max(2,(.04+r()*.18)*cH),sh=r()<.35*a.glitch*1.6?(r()-.5)*cH*.5*a.glitch:0;o.drawImage(AFC.g,0,y,OW,hh,sh,y,OW,hh);y+=hh}}
+ if(a.pixel>0){const ps=Math.max(1,cH*.03+cH*.09*a.pixel),sw=Math.max(1,Math.round(OW/ps)),sh=Math.max(1,Math.round(OH/ps)),q=afCv("p",sw,sh);q.imageSmoothingEnabled=true;q.drawImage(AFC.o,0,0,sw,sh);o.clearRect(0,0,OW,OH);o.imageSmoothingEnabled=false;o.drawImage(AFC.p,0,0,OW,OH);o.imageSmoothingEnabled=true}};
+ if(mode==="base"){const base=bmpCv(OW,OH),fin=bmpCv(OW,OH);base.getContext("2d").drawImage(AFC.o,0,0);rest();fin.getContext("2d").drawImage(AFC.o,0,0);return {base,fin,L,kk,OW,OH,pad,glint,rest,anim}}
+ if(gl)glint(it._glint);rest();anim(lt);
  const al=it.align||"center",x0=al==="left"?ax:al==="right"?ax-L.width:ax-L.width/2;
  D.drawImage(AFC.o,0,0,OW,OH,x0-pad,yy-capH/2-pad,OW/kk,OH/kk)}
+/* 再生していない間に、これから出てくる文字やロゴの絵を先に作っておく（出た瞬間に引っかからないように） */
+const warmed=new WeakMap();let warmC=null;
+setInterval(()=>{if(playing||exporting||drag||document.hidden||performance.now()<fastUntil+300)return;
+ for(const it of P.items){if(it.type!=="text"||!isAF(it.font)||itemHidden(it))continue;const k=JSON.stringify([it.text,it.af,it.logo,it.fill,it.stroke,it.sw,it.ls,it.size,cv.height]);if(warmed.get(it)===k)continue;warmed.set(it,k);
+  try{if(!warmC)warmC=document.createElement("canvas");if(warmC.width!==cv.width)warmC.width=cv.width;if(warmC.height!==cv.height)warmC.height=cv.height;drawItemRaw(it,it.start+it.dur*.6,warmC.getContext("2d"),cv.width,cv.height,{sc:1,dx:0,dy:0,rot:0,alpha:1,zb:0,mb:0,mx:0,my:0})}catch(e){}return}},250);
 function afPreview(name,shape,look){const c=document.createElement("canvas");c.width=240;c.height=64;c.style.cssText="width:120px;height:32px;display:block";const x=c.getContext("2d");
  const it={fill:"#ffffff",stroke:"#000",sw:0,align:"center",ls:0,af:{...AF_DEF,...shape}};if(look){Object.assign(it,look,{af:{...it.af,...(look.af||{})}})}
  try{const fs=34;let w=afMeasure(name,fs,it);const f2=w>220?fs*220/w:fs;afDrawLine(x,name,120,32,f2,it,.3)}catch(e){}return c}
@@ -3016,20 +3040,28 @@ const lgEase=t=>1-Math.pow(1-clamp(t),3),lgBack=t=>{t=clamp(t);return 1+2.9*Math
 function logoPre(it,lt){const L=it.logo;if(!L||!L.on)return {k:1,a:1};const fl=L.float?Math.sin(lt*Math.PI*2*.35*(L.fsp||1))*.035*(L.famt??1):0,br=L.float?1+Math.sin(lt*Math.PI*2*.35*(L.fsp||1)+1.2)*.012*(L.famt??1):1;if(!L.anim)return {k:br,a:1,dy:fl};const tp=lgSp(L,lt)-.22;return {k:(.6+.4*lgBack(tp/.32))*br,a:clamp(tp/.12),dy:fl}}
 function logoGlint(it,lt){const L=it.logo;if(!L||!L.on)return null;const s=lgSp(L,lt),gd=1.1/(L.gsp||1);if(L.anim&&s<2.2)return (s-1)/1.1;if(L.glint){const iv=Math.max(gd+.2,L.giv??3.6),st=L.anim?2.2/(L.spd||1):0;if(lt<st)return null;const c=(lt-st)%iv;return c/gd-.25}return null}
 /* 文字を描いた後：剣筋・星・サブ文字 */
+/* 絵を1枚作って覚えて、次からは貼るだけ。box=[左,上,右,下] */
+function lgBmp(D,key,fs,box,al,draw){if(al<=0)return;const m=D.getTransform(),k=clamp(Math.hypot(m.a,m.b),.25,3);let e=bmpGet(key,k*fs);
+ if(!e){const w0=(box[2]-box[0]),h0=(box[3]-box[1]);let kk=Math.min(3,bmpRes(key,k));if(w0*h0*kk*kk>4.5e6)kk=Math.sqrt(4.5e6/(w0*h0));const c=bmpCv(Math.ceil(w0*kk),Math.ceil(h0*kk)),x=c.getContext("2d");x.scale(kk,kk);x.translate(-box[0],-box[1]);draw(x,kk);e=bmpPut(key,{c,kk,fs,px:c.width*c.height,res:Math.max(kk,k)*fs})}
+ const z=fs/e.fs,ga=D.globalAlpha;D.globalAlpha=ga*al;D.drawImage(e.c,box[0],box[1],e.c.width/e.kk*z,e.c.height/e.kk*z);D.globalAlpha=ga}
+let lgStarC={};
+function lgStar(col){if(lgStarC[col])return lgStarC[col];if(Object.keys(lgStarC).length>12)lgStarC={};const R=64,S=288,c=bmpCv(S,S),x=c.getContext("2d");x.translate(S/2,S/2);x.shadowColor=col;x.shadowBlur=R*1.1;x.fillStyle=col;
+ const sp=(R,k)=>{x.beginPath();for(let i=0;i<4;i++){const an=i*Math.PI/2;x.lineTo(Math.cos(an)*R,Math.sin(an)*R);const b=an+Math.PI/4;x.quadraticCurveTo(Math.cos(b)*R*k,Math.sin(b)*R*k,Math.cos(an+Math.PI/2)*R,Math.sin(an+Math.PI/2)*R)}x.closePath();x.fill()};sp(R,.12);x.rotate(Math.PI/4);sp(R*.45,.15);return lgStarC[col]=c}
 function logoPost(D,it,lt,mw,fs,nl){const L=it.logo;if(!L||!L.on)return;const lt0=lt,tws=L.tsp||1;lt=lgSp(L,lt);const t=lgTh(L),capH=fs*.72,anim=!!L.anim,th=nl*fs*1.15;
  const RX=mw*.64,RY=capH*.38+th*.08,CX=0,CY=capH*.2+(nl-1)*fs*.3,ROT=-.32,arc=u=>{const a=Math.PI*(.86+u);const x=Math.cos(a)*RX,y=-Math.sin(a)*RY;return [CX+x*Math.cos(ROT)-y*Math.sin(ROT),CY+x*Math.sin(ROT)+y*Math.cos(ROT)]};
  const sl=anim?lgEase(lt/.42):1,starT=anim?clamp((lt-.42)/.25):1;
- if(L.blade&&sl>0){const mxw=capH*.1*(L.bw??1),n=70,Lp=[],Rp=[];for(let i=0;i<=n;i++){const u=sl*i/n,[x,y]=arc(u),[x2,y2]=arc(u+.002),dx=x2-x,dy=y2-y,l=Math.hypot(dx,dy)||1,nx=-dy/l,ny=dx/l,k=Math.pow(Math.sin(Math.PI*clamp(u)),.75)*mxw;Lp.push([x+nx*k*.15,y+ny*k*.15]);Rp.push([x-nx*k,y-ny*k])}
-  D.save();D.beginPath();Lp.forEach((p,i)=>i?D.lineTo(...p):D.moveTo(...p));for(let i=Rp.length-1;i>=0;i--)D.lineTo(...Rp[i]);D.closePath();const g=D.createLinearGradient(CX-RX,CY+RY,CX+RX,CY-RY);t.blade.forEach((c,i)=>g.addColorStop(i/(t.blade.length-1),c));D.fillStyle=g;D.shadowColor="rgba(220,235,255,.85)";D.shadowBlur=capH*.07;D.fill();D.shadowBlur=0;D.lineWidth=Math.max(1,capH*.006);D.strokeStyle="rgba(255,255,255,.85)";D.stroke();
-  if(anim&&sl<1){const [ex,ey]=arc(sl),r=capH*.28,rg=D.createRadialGradient(ex,ey,0,ex,ey,r);rg.addColorStop(0,"rgba(255,255,255,.95)");rg.addColorStop(1,"rgba(255,255,255,0)");D.globalCompositeOperation="lighter";D.fillStyle=rg;D.fillRect(ex-r,ey-r,r*2,r*2)}D.restore()}
- const star=(x,y,r,rot,al)=>{if(r<=.5||al<=0)return;D.save();D.translate(x,y);D.rotate(rot);D.globalAlpha*=al;D.shadowColor=t.star;D.shadowBlur=r*1.1;D.fillStyle=t.star;
-  const sp=(R,k)=>{D.beginPath();for(let i=0;i<4;i++){const an=i*Math.PI/2;D.lineTo(Math.cos(an)*R,Math.sin(an)*R);const b=an+Math.PI/4;D.quadraticCurveTo(Math.cos(b)*R*k,Math.sin(b)*R*k,Math.cos(an+Math.PI/2)*R,Math.sin(an+Math.PI/2)*R)}D.closePath();D.fill()};sp(r,.12);D.rotate(Math.PI/4);sp(r*.45,.15);D.restore()};
+ const blade=(D,sl,sb)=>{const mxw=capH*.1*(L.bw??1),n=70,Lp=[],Rp=[];for(let i=0;i<=n;i++){const u=sl*i/n,[x,y]=arc(u),[x2,y2]=arc(u+.002),dx=x2-x,dy=y2-y,l=Math.hypot(dx,dy)||1,nx=-dy/l,ny=dx/l,k=Math.pow(Math.sin(Math.PI*clamp(u)),.75)*mxw;Lp.push([x+nx*k*.15,y+ny*k*.15]);Rp.push([x-nx*k,y-ny*k])}
+  D.save();D.beginPath();Lp.forEach((p,i)=>i?D.lineTo(...p):D.moveTo(...p));for(let i=Rp.length-1;i>=0;i--)D.lineTo(...Rp[i]);D.closePath();const g=D.createLinearGradient(CX-RX,CY+RY,CX+RX,CY-RY);t.blade.forEach((c,i)=>g.addColorStop(i/(t.blade.length-1),c));D.fillStyle=g;D.shadowColor="rgba(220,235,255,.85)";D.shadowBlur=capH*.07*sb;D.fill();D.shadowBlur=0;D.lineWidth=Math.max(1,capH*.006);D.strokeStyle="rgba(255,255,255,.85)";D.stroke();
+  D.restore()};
+ if(L.blade&&sl>0){if(sl<1)blade(D,sl,1);else{const g=capH*.35;lgBmp(D,"b"+[(mw/fs).toFixed(3),nl,L.bw??1,t.blade.join()],fs,[CX-RX-g,CY-RX*.36-RY-g,CX+RX+g,CY+RX*.36+RY+g],1,(x,k)=>blade(x,1,k))}
+  D.save();if(anim&&sl<1){const [ex,ey]=arc(sl),r=capH*.28,rg=D.createRadialGradient(ex,ey,0,ex,ey,r);rg.addColorStop(0,"rgba(255,255,255,.95)");rg.addColorStop(1,"rgba(255,255,255,0)");D.globalCompositeOperation="lighter";D.fillStyle=rg;D.fillRect(ex-r,ey-r,r*2,r*2)}D.restore()}
+ const star=(x,y,r,rot,al)=>{if(r<=.5||al<=0)return;const c=lgStar(t.star),w=r*288/64;D.save();D.translate(x,y);D.rotate(rot);D.globalAlpha*=al;D.drawImage(c,-w/2,-w/2,w,w);D.restore()};
  if(L.star){const [sx,sy]=arc(1),tw=anim?.85+.15*Math.sin(lt0*9*tws):1;if(starT>0){star(sx+capH*.06,sy-capH*.07,capH*.19*lgBack(starT)*tw,anim?lt0*.6*tws:0,1);
    if(anim&&starT<1){D.save();D.globalCompositeOperation="lighter";D.strokeStyle=`rgba(255,255,255,${(1-starT)*.9})`;D.lineWidth=Math.max(1,capH*.009);for(let i=0;i<10;i++){const a=i/10*Math.PI*2,r1=capH*(.09+starT*.36),r2=r1+capH*.11*(1-starT);D.beginPath();D.moveTo(sx+capH*.06+Math.cos(a)*r1,sy-capH*.07+Math.sin(a)*r1);D.lineTo(sx+capH*.06+Math.cos(a)*r2,sy-capH*.07+Math.sin(a)*r2);D.stroke()}D.restore()}}
   star(-mw*.52,-th*.5-capH*.12,capH*.09*(anim?.7+.3*Math.sin(lt0*7*tws+1):1),.3,anim?clamp((lt-.6)/.2):1);star(mw*.06,capH*.5+th*.2,capH*.06*(anim?.7+.3*Math.sin(lt0*6*tws+2):1),.2,anim?clamp((lt-.75)/.2):1)}
- if(L.sub){D.save();D.globalAlpha*=anim?clamp((lt-.7)/.25):1;const fz=capH*.11;D.font=`700 ${fz}px Arial,sans-serif`;try{D.letterSpacing=(fz*.42).toFixed(1)+"px"}catch(e){}D.textAlign="right";D.textBaseline="alphabetic";
-  const ex=mw/2+capH*.05,ey=th/2+capH*.36,tw2=D.measureText(L.sub).width;D.lineJoin="round";D.lineWidth=fz*.2;D.strokeStyle=t.edge;D.strokeText(L.sub,ex,ey);D.fillStyle=t.sub;D.shadowColor=t.glow;D.shadowBlur=fz*.5;D.fillText(L.sub,ex,ey);
-  D.fillRect(ex-tw2-fz*2.1,ey-fz*.38,fz*1.5,Math.max(1,fz*.09));D.fillRect(ex+fz*.12,ey-fz*.38,fz*1.2,Math.max(1,fz*.09));D.restore()}}
+ if(L.sub){const fz=capH*.11,ex=mw/2+capH*.05,ey=th/2+capH*.36;D.save();const sf=x=>{x.font=`700 ${fz}px Arial,sans-serif`;try{x.letterSpacing=(fz*.42).toFixed(1)+"px"}catch(e){}x.textAlign="right";x.textBaseline="alphabetic"};sf(D);const tw2=D.measureText(L.sub).width;D.restore();
+  lgBmp(D,"s"+[L.sub,(mw/fs).toFixed(3),nl,t.edge,t.sub,t.glow],fs,[ex-tw2-fz*4,ey-fz*2.4,ex+fz*3.5,ey+fz*2],anim?clamp((lt-.7)/.25):1,(D,k)=>{sf(D);D.lineJoin="round";D.lineWidth=fz*.2;D.strokeStyle=t.edge;D.strokeText(L.sub,ex,ey);D.fillStyle=t.sub;D.shadowColor=t.glow;D.shadowBlur=fz*.5*k;D.fillText(L.sub,ex,ey);
+   D.fillRect(ex-tw2-fz*2.1,ey-fz*.38,fz*1.5,Math.max(1,fz*.09));D.fillRect(ex+fz*.12,ey-fz*.38,fz*1.2,Math.max(1,fz*.09))})}}
 function pLogo(pn,it){const L=it.logo||{},on=!!L.on,set=o=>{snap();it.logo={...L,...o};changed(true);renderPanel()};
  const thw=h("div",{class:"chips"});for(const [k,t] of Object.entries(LOGO_TH))thw.append(h("button",{class:"chip"+(on&&L.th===k?" on":""),onclick:()=>{snap();if(it.logo)delete it.logo.col;logoApply(it,k);changed(true);renderPanel()}},h("i",{style:`display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:6px;vertical-align:-2px;background:linear-gradient(180deg,${t.top},${t.mid},${t.bot});border:1px solid ${t.line}`}),t.name));
  pn.append(sec("ロゴ（ウォーターマーク）"),h("p",{class:"note",style:"margin-top:0"},"色を選ぶと、この文字がロゴになります（剣筋・星・EDITED BY付き）。フォントはすぐ下で変えられます。"),thw);
